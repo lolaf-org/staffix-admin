@@ -140,8 +140,9 @@ function worst(followers: FollowerReplication[]): FollowerReplication {
 }
 
 /**
- * How a session of the node the overview shows replicates, summed up: its worst sync follower, as a failover may go to
- * any of them, and a disaster-recovery copy only when it needs attention, as a warning.
+ * How a session of the node the overview shows replicates, summed up: every sync follower, followers in the same state
+ * named together, as a failover may go to any of them, and a disaster-recovery copy only when it needs attention, as a
+ * warning.
  */
 export function replicationState(pair: HaPair, group: string, sessionId: string): ReplicationState {
   const shown = shownNode(pair)
@@ -151,13 +152,19 @@ export function replicationState(pair: HaPair, group: string, sessionId: string)
   const followers = followerReplications(pair, group, sessionId)
   if (followers.length === 0) return { text: 'follower down', health: 'error' }
   const syncFollowers = followers.filter((follower) => follower.sync)
-  const shownFollowers = [worst(syncFollowers.length > 0 ? syncFollowers : followers),
-    ...followers.filter((follower) => !follower.sync && needsAttention(follower.replication))]
-  const named = (follower: FollowerReplication) =>
-    (followers.length > 1 ? `${follower.node.engineId}: ${follower.replication.text}` : follower.replication.text)
-  const health = shownFollowers.slice(1).length > 0 && HEALTH_RANK[shownFollowers[0]!.replication.health] < HEALTH_RANK.warning
-    ? 'warning' : shownFollowers[0]!.replication.health
-  return { text: shownFollowers.map(named).join(', '), health }
+  const failoverTargets = syncFollowers.length > 0 ? syncFollowers : followers
+  const copiesNeedingAttention = followers.filter((follower) => !follower.sync && needsAttention(follower.replication))
+  const health = copiesNeedingAttention.length > 0 && HEALTH_RANK[worst(failoverTargets).replication.health] < HEALTH_RANK.warning
+    ? 'warning' : worst(failoverTargets).replication.health
+  return { text: describeByState([...failoverTargets, ...copiesNeedingAttention], followers.length > 1), health }
+}
+
+function describeByState(followers: FollowerReplication[], named: boolean): string {
+  if (!named) return followers[0]!.replication.text
+  const nodesByState = new Map<string, string[]>()
+  followers.forEach((follower) => nodesByState.set(follower.replication.text,
+    [...(nodesByState.get(follower.replication.text) ?? []), follower.node.engineId]))
+  return [...nodesByState].map(([text, nodes]) => `${nodes.join(', ')}: ${text}`).join('; ')
 }
 
 /**

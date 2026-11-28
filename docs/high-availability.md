@@ -45,8 +45,8 @@ promote it short of some writes; end its maintenance to switch over to it.
 The table lists the group's sessions with their replication mode (with its quorum, when the session waits for only
 some of the sync followers), their replication state, and the sends that went out without the followers'
 acknowledgement (red when the last one did). With several followers the state is one tag per follower, a
-disaster-recovery copy marked `(DR)`; the overview shows the worst sync follower's, as a failover may go to any of
-them, and a disaster-recovery copy's only when it needs attention. When a session leaves some message types
+disaster-recovery copy marked `(DR)`; the overview shows every sync follower's, those in the same state named together,
+as a failover may go to any of them, and a disaster-recovery copy's only when it needs attention. When a session leaves some message types
 unencrypted on an encrypted replication (staffix's `unencryptedMessageTypes`), an Unencrypted column lists them. A session's state is one of:
 
 | State | Meaning |
