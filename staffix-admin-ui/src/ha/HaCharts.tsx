@@ -68,7 +68,7 @@ const LATENCY_CHARTS: ChartSpec[] = [
   {
     title: 'Current lag',
     description: 'How long the most behind follower has not applied a write, 0 when caught up. It keeps growing while a follower is stalled.',
-    request: meter('ha.follower.lag.pending', 'VALUE', [], 'MILLISECONDS'), format: formatSeconds },
+    request: meter('ha.follower.lag.pending', 'VALUE', [], 'NANOSECONDS'), format: formatSeconds },
   {
     title: 'Follower ack latency', timer: true,
     description: "Each follower's round trip, from a batch of writes sent to its acknowledgement. Covers ASYNC sessions too.",

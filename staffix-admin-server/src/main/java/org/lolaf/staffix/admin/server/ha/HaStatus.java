@@ -102,7 +102,7 @@ public class HaStatus {
         String address;
         boolean connected;
         /**
-         * As of its last acknowledgement: a stalled follower still reads true, {@link #lagMillis} shows it.
+         * As of its last acknowledgement: a stalled follower still reads true, {@link #lagNanos} shows it.
          */
         boolean inSync;
         /**
@@ -120,13 +120,13 @@ public class HaStatus {
          * followers of a lane means anything, in bytes.
          */
         long appliedOffset;
-        long lagMillis;
+        long lagNanos;
         /**
          * How long the lane's last return to sync took, snapshots included; -1 before the first, null from an engine
          * before staffix 0.9.2.
          */
         @Nullable
-        Long catchUpMillis;
+        Long catchUpNanos;
         /**
          * The cipher encrypting this lane; null in clear or while not connected.
          */

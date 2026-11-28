@@ -149,7 +149,7 @@ class HttpEngineGatewayTest {
              "leaderElectionType":"PrimosLeaderElection","roleSince":"2026-10-10T10:00:00Z","transferLeadershipSupported":true,
              "electableSupported":true,"electable":true,"peers":["2","3"],"syncFollowers":["2"],
              "followerConnections":[{"nodeId":"2","lane":1,"address":"/10.0.0.2:40000","connected":true,"inSync":true,
-               "syncFollower":true,"snapshotInProgress":false,"unsentBytes":0,"appliedOffset":4096,"lagMillis":3,"cipher":"AES/CTR/NoPadding 256 HmacSHA256"}],
+               "syncFollower":true,"snapshotInProgress":false,"unsentBytes":0,"appliedOffset":4096,"lagNanos":3250000,"cipher":"AES/CTR/NoPadding 256 HmacSHA256"}],
              "switchoverMaxDuration":"PT4S","monitoringInstanceId":"metrics",
              "droppedFollowers":[{"nodeId":"3","lane":1,"droppedAt":"2026-10-10T10:05:00Z","heldOffUntil":"2026-10-10T10:05:02Z"}],
              "sessionSettingsDifferences":[{"store":"files","fixSessionType":"ACCEPTOR","fixSessionId":"acme.added:VERSION_44:A->B","kind":"MISSING_HERE"}],
@@ -367,7 +367,7 @@ class HttpEngineGatewayTest {
             assertThat(follower.getLane()).isEqualTo(1);
             assertThat(follower.isSyncFollower()).isTrue();
             assertThat(follower.getAppliedOffset()).isEqualTo(4096);
-            assertThat(follower.getLagMillis()).isEqualTo(3);
+            assertThat(follower.getLagNanos()).isEqualTo(3_250_000);
             assertThat(follower.getCipher()).isEqualTo("AES/CTR/NoPadding 256 HmacSHA256");
         });
         assertThat(ha.getDroppedFollowers()).singleElement()

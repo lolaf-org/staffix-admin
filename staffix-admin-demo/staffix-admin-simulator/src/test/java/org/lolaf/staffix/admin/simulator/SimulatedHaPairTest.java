@@ -25,6 +25,7 @@ import org.lolaf.staffix.api.ha.LeaderElection.Role;
 import org.lolaf.staffix.api.ha.SwitchoverOutcome;
 import org.lolaf.staffix.api.session.FixSession;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Random;
 
@@ -90,7 +91,7 @@ class SimulatedHaPairTest {
         assertThat(a.getStatus().getFollowerConnections()).filteredOn(HaStatus.FollowerConnection::isSyncFollower)
                 .singleElement().satisfies(follower -> {
                     assertThat(follower.isInSync()).isTrue();
-                    assertThat(follower.getLagMillis()).isEqualTo(6_000);
+                    assertThat(follower.getLagNanos()).isEqualTo(Duration.ofSeconds(6).toNanos());
                 });
     }
 

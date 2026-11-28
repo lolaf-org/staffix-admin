@@ -313,7 +313,7 @@ final class SimulatedHaPair {
                     .snapshotInProgress(snapshotting())
                     .unsentBytes(stalledTicks * 65_536L)
                     .appliedOffset(standbyApplied)
-                    .lagMillis(stalledTicks * 1_000L)
+                    .lagNanos(Duration.ofSeconds(stalledTicks).toNanos())
                     .cipher(CIPHER)
                     .build();
         }

@@ -28,7 +28,7 @@ import { followerReplications, isSyncFollower, switchoverCandidates, kib, leader
 /**
  * Past this a follower reads as stalled, whatever its last acknowledgement says: `inSync` is as of that acknowledgement.
  */
-const STALLED_LAG_MILLIS = 3000
+const STALLED_LAG_NANOS = 3_000_000_000
 const HA_COMPONENT = 'ha'
 
 export function HaPage() {
@@ -240,16 +240,16 @@ function behind(pair: HaPair, followers: Follower[], follower: Follower): string
 }
 
 function FollowerLine({ follower, name, tagged, behind }: { follower: Follower; name: string; tagged: boolean; behind?: string }) {
-  const stalled = follower.lagMillis > STALLED_LAG_MILLIS
+  const stalled = follower.lagNanos > STALLED_LAG_NANOS
   const state = !follower.connected ? 'not connected'
     : follower.snapshotInProgress ? 'catching up by snapshot'
-      : stalled ? `stalled for ${Math.round(follower.lagMillis / 1000)}s, in sync only as of its last ack`
+      : stalled ? `stalled for ${Math.round(follower.lagNanos / 1e9)}s, in sync only as of its last ack`
         : follower.inSync ? 'in sync' : 'not in sync'
   return (
     <Typography.Text type={stalled ? 'danger' : undefined} strong={stalled}>
       <Health ok={follower.connected && follower.inSync && !stalled} />
       Replicating to {name}: {state}
-      {follower.connected && follower.inSync && follower.catchUpMillis != null && follower.catchUpMillis >= 0 && <CatchUp millis={follower.catchUpMillis} />}
+      {follower.connected && follower.inSync && follower.catchUpNanos != null && follower.catchUpNanos >= 0 && <CatchUp nanos={follower.catchUpNanos} />}
       {follower.unsentBytes > 0 && `, ${Math.round(follower.unsentBytes / 1024)} KiB unsent`}
       {behind && `, ${behind}`}
       {follower.connected && <Encryption cipher={follower.cipher} />}
@@ -258,12 +258,17 @@ function FollowerLine({ follower, name, tagged, behind }: { follower: Follower; 
   )
 }
 
-function CatchUp({ millis }: { millis: number }) {
+function CatchUp({ nanos }: { nanos: number }) {
   return (
     <Tooltip title="How long the follower's last return to sync took (connecting, a re-sync, a session added), snapshots included: a failover to it meanwhile would have lost writes">
-      <span>, caught up in {millis < 1000 ? `${millis} ms` : `${(millis / 1000).toFixed(1)} s`}</span>
+      <span>, caught up in {formatCatchUp(nanos)}</span>
     </Tooltip>
   )
+}
+
+function formatCatchUp(nanos: number): string {
+  if (nanos < 1e6) return `${Math.round(nanos / 1e3)} µs`
+  return nanos < 1e9 ? `${Math.round(nanos / 1e6)} ms` : `${(nanos / 1e9).toFixed(1)} s`
 }
 
 function SyncTag({ sync }: { sync: boolean }) {
