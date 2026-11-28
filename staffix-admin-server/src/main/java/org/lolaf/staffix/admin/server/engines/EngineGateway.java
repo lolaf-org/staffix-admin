@@ -161,8 +161,9 @@ public interface EngineGateway {
     List<HaSession> getHaSessions(String engineId);
 
     /**
-     * @param successor the sync follower to hand leadership to, by node id; null lets the engine pick the most caught up
-     * @throws GatewayException a conflict when this node does not lead, rejected for a successor that is no sync follower
+     * @param successor the follower to hand leadership to, by node id; null lets the engine pick the most caught up sync
+     *                  follower
+     * @throws GatewayException a conflict when this node does not lead, rejected for a successor that is no follower
      */
     SwitchoverOutcome switchover(String engineId, @Nullable String successor);
 

@@ -30,6 +30,7 @@ import org.lolaf.staffix.api.session.FixSessionSettings.HaSessionSettings.Replic
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.TreeMap;
 
@@ -394,15 +395,15 @@ final class SimulatedHaPair {
         }
 
         /**
-         * The disaster-recovery copy is no sync follower, so only the standby can be named.
+         * The demo's disaster-recovery copy never leads, so naming it does not transfer, as if it were in maintenance.
          */
         @Override
         public SwitchoverOutcome switchover(String successor) {
-            if (!other(this).nodeId.equals(successor)) {
+            if (successor.equals(nodeId) || Arrays.stream(nodes).noneMatch(node -> node.nodeId.equals(successor))) {
                 throw new IllegalArgumentException("Node " + nodeId + " cannot switch over to " + successor
-                        + ", which is not one of its sync followers");
+                        + ", which is not one of its followers");
             }
-            return switchover();
+            return successor.equals(disasterRecovery.nodeId) ? SwitchoverOutcome.NOT_TRANSFERRED : switchover();
         }
     }
 }

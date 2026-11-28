@@ -150,7 +150,8 @@ class SimulatedHaPairTest {
 
     @Test
     void aSwitchoverToANamedNodeGoesOnlyToTheStandby() {
-        assertThatThrownBy(() -> a.switchover("3")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> a.switchover("4")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(a.switchover("3")).isEqualTo(SwitchoverOutcome.NOT_TRANSFERRED);
 
         assertThat(a.switchover("2")).isEqualTo(SwitchoverOutcome.TRANSFERRED);
         assertThat(b.getStatus().getRole()).isEqualTo(Role.LEADER);

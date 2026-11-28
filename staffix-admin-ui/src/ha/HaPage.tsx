@@ -23,7 +23,7 @@ import { useFolded } from '../layout/useFolded'
 import { WriteButton } from '../sessions/WriteButton'
 import { HaCharts } from './HaCharts'
 import { NodeTag } from './NodeTag'
-import { followerReplications, isSyncFollower, switchoverCandidates, kib, leaderOf, needsAttention, nodeName, positionGap, replicationState, SETTINGS_DIFFERENCE_TEXT, shownNode, type FollowerReplication, type HaNode, type HaPair, type LanePosition, type ReplicationState, type SettingsDifference } from './pairs'
+import { followerReplications, isSyncFollower, switchoverChoices, kib, leaderOf, needsAttention, nodeName, positionGap, replicationState, SETTINGS_DIFFERENCE_TEXT, shownNode, type FollowerReplication, type HaNode, type HaPair, type LanePosition, type ReplicationState, type SettingsDifference, type SwitchoverChoice } from './pairs'
 
 /**
  * Past this a follower reads as stalled, whatever its last acknowledgement says: `inSync` is as of that acknowledgement.
@@ -337,20 +337,22 @@ function NodeActions({ pair, node, leads }: { pair: HaPair; node: HaNode; leads:
   const resync = useResync(node.engineId)
   const [successor, setSuccessor] = useState<string>()
   const status = node.status!
-  const followerInSync = status.followerConnections.some((follower) => follower.inSync && follower.syncFollower)
-  const candidates = leads ? switchoverCandidates(pair, node) : []
+  const choices = leads ? switchoverChoices(pair, node) : []
+  const anyReady = choices.some((choice) => !choice.unavailable)
+  const syncFollowerReady = choices.some((choice) => choice.syncFollower && !choice.unavailable)
+  const chosen = successor ?? (syncFollowerReady ? undefined : choices.find((choice) => !choice.unavailable)?.node.status?.nodeId)
   return (
     <Flex gap={6}>
       {leads && (
-        <Tooltip title={!status.transferLeadershipSupported ? 'The leader election cannot hand leadership over' : !followerInSync ? 'No sync follower is in sync' : undefined}>
+        <Tooltip title={!status.transferLeadershipSupported ? 'The leader election cannot hand leadership over' : !anyReady ? 'No follower is in sync' : undefined}>
           <span>
             <WriteButton
               size="small"
               icon={<SwapOutlined />}
-              disabled={!status.transferLeadershipSupported || !followerInSync}
+              disabled={!status.transferLeadershipSupported || !anyReady}
               loading={switchover.isPending}
-              onConfirm={() => switchover.mutate(successor)}
-              confirm={<SwitchoverConfirm from={node} candidates={candidates} successor={successor} onSuccessor={setSuccessor} />}
+              onConfirm={() => switchover.mutate(chosen)}
+              confirm={<SwitchoverConfirm from={node} choices={choices} successor={chosen} onSuccessor={setSuccessor} />}
             >
               Switchover
             </WriteButton>
@@ -384,26 +386,29 @@ function NodeActions({ pair, node, leads }: { pair: HaPair; node: HaNode; leads:
 }
 
 /**
- * With several sync followers ready, the operator may name one; left alone, the engine picks the most caught up.
+ * Left alone, the engine picks the most caught up sync follower; the operator may name any follower ready instead.
  */
-function SwitchoverConfirm({ from, candidates, successor, onSuccessor }: {
+function SwitchoverConfirm({ from, choices, successor, onSuccessor }: {
   from: HaNode
-  candidates: HaNode[]
+  choices: SwitchoverChoice[]
   successor: string | undefined
   onSuccessor: (nodeId: string | undefined) => void
 }) {
-  if (candidates.length < 2) {
-    return `Switch over from ${from.engineId}? Its sessions log out and log on from ${candidates[0]?.engineId ?? 'a sync follower once one is ready'}.`
+  const best = choices.find((choice) => choice.syncFollower && !choice.unavailable)
+  const label = (choice: SwitchoverChoice) => {
+    const kind = choice.syncFollower ? '' : ' (disaster recovery)'
+    return `${choice.node.engineId}${kind}${choice.unavailable ? `, ${choice.unavailable}` : ''}`
   }
   return (
     <Flex vertical gap={8}>
       <span>Switch over from {from.engineId}? Its sessions log out and log on from:</span>
       <Radio.Group
+        vertical
         value={successor ?? ''}
         onChange={(event) => onSuccessor(event.target.value || undefined)}
         options={[
-          { value: '', label: `the most caught up, ${candidates[0]!.engineId} now` },
-          ...candidates.map((candidate) => ({ value: candidate.status!.nodeId, label: candidate.engineId })),
+          { value: '', label: best ? `the most caught up sync follower, ${best.node.engineId} now` : 'the most caught up sync follower, none ready now', disabled: !best },
+          ...choices.map((choice) => ({ value: choice.node.status?.nodeId ?? choice.node.engineId, label: label(choice), disabled: choice.unavailable != null })),
         ]}
       />
     </Flex>

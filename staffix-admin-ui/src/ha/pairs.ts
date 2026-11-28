@@ -66,19 +66,31 @@ export function isSyncFollower(pair: HaPair, node: HaNode): boolean {
   return node.status != null && others.some((other) => other.status!.syncFollowers.includes(node.status!.nodeId))
 }
 
+export type SwitchoverChoice = {
+  node: HaNode
+  syncFollower: boolean
+  /** Why it cannot take over now; undefined when it can. */
+  unavailable?: string
+}
+
 /**
- * The sync followers the leader may switch over to now, the one it picks first: in sync on every lane, the fewest
- * writes left to store across their sessions, as the engine chooses.
+ * Every follower of the leader, those that can take over now first, the fewest writes left to store first. The engine
+ * picks the first sync follower when none is named; a disaster-recovery copy takes over only when named, and loses no
+ * write, as a switchover sends every follower the whole log first.
  */
-export function switchoverCandidates(pair: HaPair, leader: HaNode): HaNode[] {
+export function switchoverChoices(pair: HaPair, leader: HaNode): SwitchoverChoice[] {
   const connections = leader.status?.followerConnections ?? []
-  const ready = (node: HaNode) => {
+  const unavailable = (node: HaNode) => {
     const lanes = connections.filter((connection) => connection.nodeId === node.status?.nodeId)
-    return lanes.length > 0 && lanes.every((lane) => lane.connected && lane.inSync && lane.syncFollower)
+    if (!node.status || lanes.length === 0 || lanes.some((lane) => !lane.connected)) return 'not connected'
+    if (lanes.some((lane) => !lane.inSync)) return 'catching up'
+    return node.status.electable ? undefined : 'in maintenance'
   }
   const pendingWrites = (node: HaNode) => node.sessions.reduce((sum, session) => sum + session.pendingWrites, 0)
-  return pair.nodes.filter((node) => node !== leader && node.status && ready(node))
-    .sort((one, other) => pendingWrites(one) - pendingWrites(other))
+  return pair.nodes.filter((node) => node !== leader)
+    .map((node) => ({ node, syncFollower: isSyncFollower(pair, node), unavailable: unavailable(node) }))
+    .sort((one, other) => Number(one.unavailable != null) - Number(other.unavailable != null)
+      || pendingWrites(one.node) - pendingWrites(other.node))
 }
 
 export type LanePosition = NonNullable<HaNode['status']>['lanePositions'][number]

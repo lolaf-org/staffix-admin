@@ -44,9 +44,10 @@ could mean.
   needs the replication encryption of staffix 0.9.2; an engine without it reads as in clear.
 - **The High availability page handles several followers**: each follower line says whether `SYNC` sends wait for it
   (sync) or not (a disaster-recovery copy), and how far it is behind another follower; a sync follower that is down is
-  listed as not connected; switchover names the sync follower it hands leadership to, the most caught up unless you
-  pick another; the sessions table shows a session's quorum and, with several followers, its state on each one; the
-  charts plot every node, not only the first two, follower lag and acknowledgement latency one line per follower,
+  listed as not connected; switchover hands leadership to the most caught up sync follower unless you pick another
+  follower, a disaster-recovery copy included, each one not ready saying why; the sessions table shows a session's
+  quorum and, with several followers, its state on each one; the charts plot every node, not only the first two,
+  follower lag and acknowledgement latency one line per follower,
   and each follower line says how long it took to catch up; and with the leader down, the card shows where each
   node stands, to choose which to promote. Picking the switchover's successor needs staffix 0.9.2.
 - **The demo and the sandbox have high availability nodes**, the demo's pair playing a stalled follower, a snapshot,

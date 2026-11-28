@@ -37,8 +37,8 @@ shows its role, node id, epoch, whether its leadership can be proven, when it to
 With no leader, the card says so: the sessions are down until a node is elected. It then shows where each node stands
 on each lane against a sync follower: level, ahead or behind by how many KiB, or not comparable when they hold writes
 from different leaderships. Use it to choose which node to promote by hand: a disaster-recovery copy behind the
-standby lacks what that gap holds. Keep a disaster-recovery copy in maintenance: a switchover never hands it the
-leadership, but an election after a crash may.
+standby lacks what that gap holds. Keep a disaster-recovery copy in maintenance, or an election after a crash may
+promote it short of some writes; end its maintenance to switch over to it.
 
 ### Sessions
 
@@ -79,10 +79,12 @@ its differences stay listed.
 
 Writers only, each confirmed and [audited](security.md):
 
-- **Switchover**, on the leader: its sessions log out and log on from a sync follower, without the sequence number
-  jump of a failover. The confirmation names it, the most caught up; with several ready, pick another. It needs a sync
-  follower in sync and a leader election able to hand leadership over. The engine refuses it, and the console reports
-  why, when the follower's store is too far behind or no follower is in sync.
+- **Switchover**, on the leader: its sessions log out and log on from a follower, without the sequence number jump of
+  a failover. By default the engine picks the most caught up sync follower; the confirmation lists every follower to
+  pick another, a disaster-recovery copy included, which loses no write as it is sent every one first. A follower not
+  connected, catching up or in maintenance is listed but cannot be picked. It needs a follower in sync and a leader
+  election able to hand leadership over. The engine refuses it, and the console reports why, when the follower's
+  store is too far behind or not in sync.
 - **Maintenance** and **End maintenance**, on any node whose election supports it: the node stops or resumes standing
   for election. On a leader, maintenance switches over first and fails if that does.
 - **Re-sync all** on the leader, or **Re-sync** on one session of the table: copies the session again by snapshot. The
