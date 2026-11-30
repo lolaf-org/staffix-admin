@@ -37,7 +37,7 @@ launch() {
   fi
   rotate_log "$name"
   # shellcheck disable=SC2046
-  nohup "$JAVA_CMD" $(cat ../.mvn/jvm.config) -XX:ErrorFile="$HA/logs/hs_err_%p.log" -cp "target/classes:$(cat target/classpath.txt)" "$@" > "$HA/logs/$name.log" 2>&1 &
+  nohup "$JAVA_CMD" $(cat ../.mvn/jvm.config) -XX:AutoBoxCacheMax=4096 -XX:ErrorFile="$HA/logs/hs_err_%p.log" -cp "target/classes:$(cat target/classpath.txt)" "$@" > "$HA/logs/$name.log" 2>&1 &
   echo $! > "$HA/$name.pid"
   echo "$name started, pid $!, logging to $HA/logs/$name.log"
 }

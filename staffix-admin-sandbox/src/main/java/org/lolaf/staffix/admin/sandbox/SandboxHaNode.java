@@ -45,7 +45,7 @@ import java.util.concurrent.ScheduledExecutorService;
 /**
  * One node of the venue-y group, {@code 1}, {@code 2} or {@code 3}, in a process of its own so that {@code ha.sh} can
  * kill it. Any node may lead, the others following it; {@code 3} is a disaster-recovery copy, which {@code SYNC} sends
- * never wait for and a switchover never goes to. Each
+ * never wait for and a switchover goes to only when picked. Each
  * node has its own schema, as replication refuses a store shared with the leader. Its state lives under
  * {@code target/ha}: a node finding none starts afresh, one finding it carries on, as after a crash.
  */

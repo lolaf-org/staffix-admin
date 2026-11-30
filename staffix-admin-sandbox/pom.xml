@@ -12,6 +12,19 @@
     <name>Staffix Admin Sandbox</name>
     <description>Staffix engines trading with each other, announced to the console, exporting metrics and logs over OTLP</description>
 
+    <!-- Blank is the engines' default: set them with -D on the exec:exec command line -->
+    <properties>
+        <consoleUrl />
+        <consoleUsername />
+        <consolePassword />
+        <adminApiPort />
+        <otlpUrl />
+        <jdbcUrl />
+        <jdbcUsername />
+        <jdbcPassword />
+        <alertmanagerUrl />
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.lolaf.staffix</groupId>
@@ -205,7 +218,23 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>org.lolaf.staffix.admin.sandbox.SandboxApplication</mainClass>
+                    <executable>${java.home}/bin/java</executable>
+                    <arguments>
+                        <argument>@${maven.multiModuleProjectDirectory}/.mvn/jvm.config</argument>
+                        <argument>-XX:AutoBoxCacheMax=4096</argument>
+                        <argument>-DconsoleUrl=${consoleUrl}</argument>
+                        <argument>-DconsoleUsername=${consoleUsername}</argument>
+                        <argument>-DconsolePassword=${consolePassword}</argument>
+                        <argument>-DadminApiPort=${adminApiPort}</argument>
+                        <argument>-DotlpUrl=${otlpUrl}</argument>
+                        <argument>-DjdbcUrl=${jdbcUrl}</argument>
+                        <argument>-DjdbcUsername=${jdbcUsername}</argument>
+                        <argument>-DjdbcPassword=${jdbcPassword}</argument>
+                        <argument>-DalertmanagerUrl=${alertmanagerUrl}</argument>
+                        <argument>-classpath</argument>
+                        <classpath />
+                        <argument>org.lolaf.staffix.admin.sandbox.SandboxApplication</argument>
+                    </arguments>
                 </configuration>
             </plugin>
         </plugins>

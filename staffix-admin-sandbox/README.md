@@ -22,7 +22,7 @@ java -Dloader.path=$DIST/plugins -jar $DIST/staffix-admin.jar --staffix.admin.se
 
 # 3. The venue-y group (a witness and three engines, in the background), then the other engines
 staffix-admin-sandbox/ha.sh start
-./mvnw exec:java -pl staffix-admin-sandbox
+./mvnw exec:exec -pl staffix-admin-sandbox
 ```
 
 Open http://localhost:8080 and log in as `writer`. Stop the engines, then `staffix-admin-sandbox/ha.sh stop all`, then
@@ -42,7 +42,7 @@ map as histograms). Point the engines at it instead of the default collector:
 
 ```shell
 (cd staffix-admin-sandbox/docker && docker compose --profile kibana up -d)
-./mvnw exec:java -pl staffix-admin-sandbox -DotlpUrl=http://localhost:4320
+./mvnw exec:exec -pl staffix-admin-sandbox -DotlpUrl=http://localhost:4320
 ```
 
 In Kibana, Discover the `logs-*` or `metrics-*` data views. The `console-es` profile runs the console with the
@@ -69,7 +69,7 @@ OpenTelemetry collector on port 4321, whose `clickhouse` exporter creates the `o
 
 ```shell
 (cd staffix-admin-sandbox/docker && docker compose --profile clickhouse up -d)
-./mvnw exec:java -pl staffix-admin-sandbox -DotlpUrl=http://localhost:4321
+./mvnw exec:exec -pl staffix-admin-sandbox -DotlpUrl=http://localhost:4321
 (cd staffix-admin-sandbox/docker && docker compose --profile console-clickhouse up -d)
 # or from the working copy (data/console.yaml replaced: keep a copy if you edited it)
 mkdir -p data && cp staffix-admin-sandbox/console-clickhouse.yaml data/console.yaml
@@ -134,8 +134,8 @@ it red, and logging a session out on one side shows the other side lose it.
 `venue-y` is a real group: three engines elected by primos with a witness, each process on its own so it can be
 killed. Any of the three may lead, the others following it. `venue-y-1` and `venue-y-2` are the sync followers, which a
 `SYNC` send waits for; `venue-y-3` is a disaster-recovery copy: it gets every message without any send waiting for
-its acknowledgement, and a switchover never goes to it. An election after a crash still may: put it in maintenance on
-the console's HA page to keep it from leading.
+its acknowledgement, and a switchover goes to it only when picked. An election after a crash may too: put it in
+maintenance on the console's HA page to keep it from leading.
 The witness runs in Docker, the `ghcr.io/lolaf-org/primos-witness` image, configured from [`witness/`](witness).
 `alpha-bank`'s initiators list the three nodes' addresses (`:7301`, `:7302`, `:7303`) for the same session, and only
 the leader listens, so they log on to whichever leads.

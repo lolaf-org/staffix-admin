@@ -18,21 +18,27 @@ package org.lolaf.staffix.admin.sandbox;
 /**
  * Where the sandbox engines send their telemetry, store their messages, post their alerts and announce themselves;
  * each is a system property of the same name, with the defaults matching the docker stack and a console started
- * locally with the development users.
+ * locally with the development users. A blank property takes the default, as {@code exec:exec} forwards each one
+ * whether set or not.
  */
 record SandboxSettings(String consoleUrl, String consoleUsername, String consolePassword, int adminApiPort, String otlpUrl,
                        String jdbcUrl, String jdbcUsername, String jdbcPassword, String alertmanagerUrl) {
 
     static SandboxSettings fromSystemProperties() {
         return new SandboxSettings(
-                System.getProperty("consoleUrl", "http://localhost:8080"),
-                System.getProperty("consoleUsername", "engine"),
-                System.getProperty("consolePassword", "engine"),
+                property("consoleUrl", "http://localhost:8080"),
+                property("consoleUsername", "engine"),
+                property("consolePassword", "engine"),
                 Integer.getInteger("adminApiPort", 8686),
-                System.getProperty("otlpUrl", "http://localhost:4318"),
-                System.getProperty("jdbcUrl", "jdbc:postgresql://localhost:5432/staffix"),
-                System.getProperty("jdbcUsername", "staffix"),
-                System.getProperty("jdbcPassword", "staffix"),
-                System.getProperty("alertmanagerUrl", "http://localhost:9093"));
+                property("otlpUrl", "http://localhost:4318"),
+                property("jdbcUrl", "jdbc:postgresql://localhost:5432/staffix"),
+                property("jdbcUsername", "staffix"),
+                property("jdbcPassword", "staffix"),
+                property("alertmanagerUrl", "http://localhost:9093"));
+    }
+
+    private static String property(String name, String defaultValue) {
+        String value = System.getProperty(name);
+        return value == null || value.isBlank() ? defaultValue : value;
     }
 }
