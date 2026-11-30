@@ -1,6 +1,7 @@
 # staffix-admin
 
 [![build](https://github.com/lolaf-org/staffix-admin/actions/workflows/build.yml/badge.svg)](https://github.com/lolaf-org/staffix-admin/actions/workflows/build.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/org.lolaf.staffix.admin/staffix-admin-connector-spi)](https://central.sonatype.com/artifact/org.lolaf.staffix.admin/staffix-admin-connector-spi)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE.txt)
 
 A web admin console for [staffix](https://github.com/lolaf-org/staffix) FIX engines: see every session of every
