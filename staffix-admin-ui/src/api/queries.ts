@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App } from 'antd'
 import { api, call, csrfHeader, ApiError, type Schemas } from './client'
 import type { paths } from './schema'
@@ -39,6 +39,61 @@ export function useEngines() {
     queryFn: () => call(api.GET('/api/engines')),
     refetchInterval: POLL_INTERVAL_MS,
   })
+}
+
+export function useHaPairs() {
+  return useQuery({
+    queryKey: ['ha', 'pairs'],
+    queryFn: () => call(api.GET('/api/ha/pairs')),
+    refetchInterval: POLL_INTERVAL_MS,
+  })
+}
+
+const HA_ENGINE = '/api/ha/engines/{engineId}'
+
+const SWITCHOVER_MESSAGES: Record<Schemas['SwitchoverResult']['outcome'], string> = {
+  TRANSFERRED: 'Leadership switched over',
+  NO_FOLLOWER_IN_SYNC: 'Not switched over: no sync follower is in sync',
+  FOLLOWER_STORE_BEHIND: 'Not switched over: the sync followers have too much left to store, the sessions stayed here',
+  NOT_HANDED_OVER: 'Not switched over: the follower did not take every write, the sessions resumed here',
+  NOT_TRANSFERRED: 'Not switched over: the election did not move leadership, the sessions resumed here',
+}
+
+function useHaMutation<V, R>(mutationFn: (variables: V) => Promise<R>, report: (result: R, message: ReturnType<typeof App.useApp>['message']) => void) {
+  const queryClient = useQueryClient()
+  const { message } = App.useApp()
+  return useMutation({
+    mutationFn,
+    onSuccess: (result) => {
+      report(result, message)
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['ha'] }),
+        queryClient.invalidateQueries({ queryKey: ['groups'] }),
+      ])
+    },
+    onError: (error) => message.error(error.message),
+  })
+}
+
+export function useSwitchover(engineId: string) {
+  return useHaMutation(
+    (successor: string | undefined) => call(api.POST(`${HA_ENGINE}/switchover`, { params: { path: { engineId }, query: { to: successor } } })),
+    ({ outcome }, message) => (outcome === 'TRANSFERRED' ? message.success : message.warning)(SWITCHOVER_MESSAGES[outcome]),
+  )
+}
+
+export function useSetElectable(engineId: string) {
+  return useHaMutation(
+    (electable: boolean) => call(api.POST(`${HA_ENGINE}/electable`, { params: { path: { engineId } }, body: { electable } })),
+    (_, message) => message.success(`Electability of ${engineId} changed`),
+  )
+}
+
+export function useResync(engineId: string) {
+  return useHaMutation(
+    (_: undefined) => call(api.POST(`${HA_ENGINE}/resync`, { params: { path: { engineId } } })),
+    (_, message) => message.success('Re-sync requested'),
+  )
 }
 
 /**
@@ -172,10 +227,17 @@ export function fetchSessionSettings(ref: SessionRef) {
   return call(api.GET('/api/engines/{engineId}/groups/{group}/sessions/{sessionId}/settings', sessionPath(ref)))
 }
 
+/**
+ * Without the restart, a live session keeps its current settings until it next connects.
+ */
 export function useUpdateSessionSettings(ref: SessionRef) {
-  return useEngineMutation(ref.engineId, (settings: Record<string, unknown>) =>
-    call(api.PUT('/api/engines/{engineId}/groups/{group}/sessions/{sessionId}/settings', { ...sessionPath(ref), body: settings })),
-  'Settings saved; the session restarts on them', SETTINGS_WRITE)
+  return useEngineMutation(ref.engineId, ({ settings, restart }: { settings: Record<string, unknown>; restart: boolean }) =>
+    call(api.PUT('/api/engines/{engineId}/groups/{group}/sessions/{sessionId}/settings', {
+      params: { path: ref, query: { restart } },
+      body: settings,
+    })),
+  ({ restart }) => restart ? 'Settings saved; the session restarts on them' : 'Settings saved; the session takes them when it next connects',
+  SETTINGS_WRITE)
 }
 
 export function useRemoveSession(ref: SessionRef) {
@@ -195,6 +257,13 @@ export function useAddSession(engineId: string) {
 
 const SESSION = '/api/engines/{engineId}/groups/{group}/sessions/{sessionId}'
 
+export function useResyncSession(ref: SessionRef) {
+  return useHaMutation(
+    (_: undefined) => call(api.POST(`${HA_ENGINE}/groups/{group}/sessions/{sessionId}/resync`, { params: { path: { ...ref } } })),
+    (_, message) => message.success(`Re-sync of ${ref.group}.${ref.sessionId} requested`),
+  )
+}
+
 export function useLogon(ref: SessionRef) {
   return useEngineMutation(ref.engineId, () => call(api.POST(`${SESSION}/logon`, sessionPath(ref))), 'Logon requested')
 }
@@ -206,6 +275,37 @@ export function useLogout(ref: SessionRef) {
 /**
  * The engine clears the alert at its next evaluation tick, so the refreshed lists may show it until the next poll.
  */
+const COMPONENT_PROBES = '/api/engines/{engineId}/components/{component}/probes'
+
+/**
+ * Fails for an engine publishing no alerts for the component, which then has nothing to show.
+ */
+export function useComponentProbes(engineId: string, component: string) {
+  return useQuery({
+    queryKey: ['component-probes', engineId, component],
+    queryFn: () => call(api.GET(COMPONENT_PROBES, { params: { path: { engineId, component } } })),
+    refetchInterval: POLL_INTERVAL_MS,
+    retry: false,
+  })
+}
+
+export function useClearComponentAlert(engineId: string, component: string) {
+  const queryClient = useQueryClient()
+  const { message } = App.useApp()
+  return useMutation({
+    mutationFn: (probe: string) =>
+      call(api.POST(`${COMPONENT_PROBES}/{probe}/clear`, { params: { path: { engineId, component, probe } } })),
+    onSuccess: (_, probe) => {
+      message.success(`Clear of ${probe} requested`)
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['alerts'] }),
+        queryClient.invalidateQueries({ queryKey: ['component-probes', engineId, component] }),
+      ])
+    },
+    onError: (error) => message.error(error.message),
+  })
+}
+
 export function useClearAlert(ref: SessionRef) {
   const queryClient = useQueryClient()
   const { message } = App.useApp()
@@ -316,6 +416,8 @@ export interface MetricScope {
   engineId: string
   group?: string
   sessionId?: string
+  /** Reads what the engine publishes itself through this plugin rather than through its sessions. */
+  monitoringInstanceId?: string
 }
 
 /**
@@ -338,8 +440,15 @@ export type MetricRequest =
  * the step when unset. `live` refreshes the last minutes every couple of seconds rather than every 15.
  */
 export function useMetrics(scope: MetricScope, request: MetricRequest | undefined, period: number | FixedPeriod, rateWindow?: string, live = false) {
+  return useQuery(metricsQuery(scope, request, period, rateWindow, live))
+}
+
+/**
+ * {@link useMetrics} as query options, for a chart reading one scope per node.
+ */
+export function metricsQuery(scope: MetricScope, request: MetricRequest | undefined, period: number | FixedPeriod, rateWindow?: string, live = false) {
   const relative = typeof period === 'number'
-  return useQuery({
+  return queryOptions({
     queryKey: ['metrics', scope, request, period, rateWindow],
     queryFn: () => {
       const range = relative ? lastMinutes(period) : period
@@ -364,7 +473,7 @@ export function useMetrics(scope: MetricScope, request: MetricRequest | undefine
     },
     enabled: request !== undefined,
     refetchInterval: relative ? (live ? POLL_INTERVAL_MS : 15_000) : false,
-    placeholderData: (previous) => previous,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -395,6 +504,17 @@ export function useMeters(scope: MetricScope) {
     queryFn: () => call(api.GET('/api/metrics/meters', { params: { query: scope } })),
     staleTime: 60_000,
   })
+}
+
+/**
+ * Refreshed, as an engine lists a meter only once registered, such as a follower's lag once a follower connected.
+ */
+export function engineMetersQuery(engineId: string) {
+  return {
+    queryKey: ['engine-meters', engineId],
+    queryFn: () => call(api.GET('/api/metrics/engine-meters', { params: { query: { engineId } } })),
+    refetchInterval: 60_000,
+  }
 }
 
 export interface LogSearch {

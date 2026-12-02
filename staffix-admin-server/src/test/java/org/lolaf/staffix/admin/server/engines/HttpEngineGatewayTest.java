@@ -37,6 +37,9 @@ import org.lolaf.staffix.admin.server.sessions.SessionDetail;
 import org.lolaf.staffix.admin.server.sessions.SessionGroup;
 import org.lolaf.staffix.admin.server.sessions.SessionStatus;
 import org.lolaf.staffix.admin.server.sessions.SessionSummary;
+import org.lolaf.staffix.admin.server.ha.HaRole;
+import org.lolaf.staffix.admin.server.ha.HaStatus;
+import org.lolaf.staffix.admin.server.ha.SwitchoverOutcome;
 import org.lolaf.staffix.admin.server.sessions.SessionComponents;
 import org.lolaf.staffix.admin.server.sessions.SessionSettingsStore;
 import org.lolaf.staffix.admin.server.TestTls;
@@ -60,6 +63,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -68,6 +72,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class HttpEngineGatewayTest {
+
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(2);
 
     private static final String SESSION_COMPONENTS = """
             {"applicationFactories":[{"instanceId":"default","applicationIds":["orders"]}],"messagesStores":["default"],
@@ -96,7 +102,7 @@ class HttpEngineGatewayTest {
              {"group":"beta","name":"drop-copy","selectedConfig":"drop-copy",
               "desiredState":"LOGGED_OUT","status":"LOGGED_OUT_BY_OPERATOR","incomingSeqNum":1,"outgoingSeqNum":1},
              {"group":"alpha","name":"trading","selectedConfig":"trading-drp",
-              "desiredState":"LOGGED_IN","status":"LOGGED_IN","incomingSeqNum":12,"outgoingSeqNum":34%s},
+              "desiredState":"LOGGED_IN","status":"LOGGED_IN","pendingSettingsUpdate":true,"incomingSeqNum":12,"outgoingSeqNum":34%s},
              {"group":"alpha","name":"added-since","selectedConfig":"added-since",
               "desiredState":"LOGGED_IN","status":"LOGGED_IN","incomingSeqNum":1,"outgoingSeqNum":1}]}
             """;
@@ -108,14 +114,18 @@ class HttpEngineGatewayTest {
              {"group":"alpha","name":"trading","selectedConfig":"trading-drp","probe":"session-down","level":"CRITICAL",
               "message":"down","since":"2026-10-10T10:05:00Z","runbookUrl":"javascript:alert(1)"},
              {"group":"beta","name":"drop-copy","selectedConfig":"drop-copy","probe":"queue","level":"CRITICAL",
-              "message":"5000 queued","since":"2026-10-10T09:00:00Z"}]}
+              "message":"5000 queued","since":"2026-10-10T09:00:00Z"},
+             {"component":"ha","probe":"ha-followers","level":"MAJOR","message":"No follower connected",
+              "since":"2026-10-10T09:30:00Z"},
+             {"group":"gamma","name":"replica","selectedConfig":"replica","probe":"async-store-resource","level":"MAJOR",
+              "message":"down","since":"2026-10-10T09:40:00Z"}]}
             """;
     private static final String PROBES = """
             [{"name":"session-down","description":"Down inside session time","evaluationInterval":"PT1S",
               "runbookUrl":"https://wiki.example.com/session-down"},
              {"name":"order-flow","description":"Time since the last order","evaluationInterval":"PT5S","reminderInterval":"PT1M",
-              "onlyWhileLoggedIn":true},
-             {"name":"orders","description":"Orders received","evaluationInterval":"PT1S","onlyWhileLoggedIn":true}]
+              "onlyWhileActive":true},
+             {"name":"orders","description":"Orders received","evaluationInterval":"PT1S","onlyWhileActive":true}]
             """;
     private static final String METERS = """
             [{"group":"alpha","name":"trading","meters":[
@@ -123,13 +133,38 @@ class HttpEngineGatewayTest {
               {"name":"orders.received","type":"COUNTER","description":"NewOrderSingle received","tagKeys":[],"percentiles":false,"custom":true},
               {"name":"orders.size","type":"DISTRIBUTION_SUMMARY","description":"A type from a newer engine","tagKeys":[],"percentiles":false,"custom":true}]}]
             """;
+    private static final String ENGINE_METERS = """
+            [{"name":"ha.follower.lag","type":"TIMER","description":"Lag","tagKeys":["follower"],"percentiles":true,"custom":false},
+             {"name":"ha.follower.ack.latency","type":"TIMER","description":"Ack","tagKeys":["follower"],"percentiles":false,"custom":false},
+             {"name":"ha.batch.size","type":"DISTRIBUTION_SUMMARY","description":"A type from a newer engine","tagKeys":[],"percentiles":false,"custom":false}]
+            """;
     private static final String PROBE_STATES = """
             [{"probe":"session-down","level":"CRITICAL","message":"down","since":"2026-10-10T10:05:00Z",
               "lastEvaluation":"2026-10-10T10:06:00Z"},
              {"probe":"orders","suspended":true}]
             """;
 
+    private static final String HA = """
+            {"nodeId":"1","pairName":"gateway","role":"LEADER","epoch":7,"leaderId":"1","leadershipValid":true,
+             "leaderElectionType":"PrimosLeaderElection","roleSince":"2026-10-10T10:00:00Z","transferLeadershipSupported":true,
+             "electableSupported":true,"electable":true,"peers":["2","3"],"syncFollowers":["2"],
+             "followerConnections":[{"nodeId":"2","lane":1,"address":"/10.0.0.2:40000","connected":true,"inSync":true,
+               "syncFollower":true,"snapshotInProgress":false,"unsentBytes":0,"appliedOffset":4096,"lagNanos":3250000,"cipher":"AES/CTR/NoPadding 256 HmacSHA256"}],
+             "switchoverMaxDuration":"PT4S","monitoringInstanceId":"metrics",
+             "droppedFollowers":[{"nodeId":"3","lane":1,"droppedAt":"2026-10-10T10:05:00Z","heldOffUntil":"2026-10-10T10:05:02Z"}],
+             "sessionSettingsDifferences":[{"store":"files","fixSessionType":"ACCEPTOR","fixSessionId":"acme.added:VERSION_44:A->B","kind":"MISSING_HERE"}],
+             "lanePositions":[{"lane":0,"epoch":7,"leadership":42,"offset":2048}]}
+            """;
+
+    private static final String HA_SESSIONS = """
+            [{"group":"alpha","name":"trading","fixSessionType":"INITIATOR","replicationMode":"SYNC_RECEIVED",
+              "replicationAckTimeout":"PT1S","replicationQuorum":1,"inSync":false,"notReplicatedReason":"storage shared with the leader",
+              "lastSendUnacknowledged":true,"unacknowledgedSends":2,"nextIncomingSeqNum":-1,"nextOutgoingSeqNum":-1,"handedOver":false,"pendingWrites":3,"lostWrites":4,
+              "unencryptedMessageTypes":["S"]}]
+            """;
+
     private volatile String sessionsVersion = "v1";
+    private volatile Duration switchoverTakes = Duration.ZERO;
     /**
      * Null serves the status of an engine older than alerting, without its versions.
      */
@@ -138,6 +173,8 @@ class HttpEngineGatewayTest {
     private final List<String> requests = new CopyOnWriteArrayList<>();
     private final Map<String, String> bodies = new ConcurrentHashMap<>();
     private final Map<String, Integer> statuses = new ConcurrentHashMap<>();
+    private final Map<String, Duration> takes = new ConcurrentHashMap<>();
+    private final Set<String> hanging = ConcurrentHashMap.newKeySet();
     private final SteppingClock clock = new SteppingClock();
     private HttpServer connector;
     /**
@@ -157,6 +194,14 @@ class HttpEngineGatewayTest {
         gateway = gateway(null);
     }
 
+    private static void sleep(Duration duration) {
+        try {
+            Thread.sleep(duration);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private void serve(HttpExchange exchange) throws IOException {
         String versionedPath = exchange.getRequestURI().getRawPath().substring("/engines/alpha-engine/".length());
         if (!"Bearer alpha-token".equals(exchange.getRequestHeaders().getFirst("Authorization"))
@@ -166,9 +211,17 @@ class HttpEngineGatewayTest {
             return;
         }
         String path = versionedPath.substring("v1/".length());
-        String request = exchange.getRequestMethod() + " " + path;
+        String query = exchange.getRequestURI().getRawQuery();
+        String request = exchange.getRequestMethod() + " " + path + (query == null ? "" : "?" + query);
         requests.add(request);
+        clock.step(takes.getOrDefault(request, Duration.ZERO));
+        if (hanging.contains(request)) {
+            sleep(REQUEST_TIMEOUT.plusMillis(200));
+        }
         bodies.put(request, new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+        if (path.equals("ha/switchover") || path.equals("ha/electable")) {
+            sleep(switchoverTakes);
+        }
         byte[] body = switch (path) {
             case "status" -> STATUS.formatted(sessionsVersion,
                     alertsVersion == null ? "" : "\"alertsVersion\":" + alertsVersion + ",",
@@ -177,7 +230,13 @@ class HttpEngineGatewayTest {
             case "sessions/alpha/trading/probes" -> PROBES.getBytes(StandardCharsets.UTF_8);
             case "sessions/alpha/trading/probes/states" -> PROBE_STATES.getBytes(StandardCharsets.UTF_8);
             case "sessions" -> SESSIONS.getBytes(StandardCharsets.UTF_8);
-            case "meters" -> METERS.getBytes(StandardCharsets.UTF_8);
+            case "ha" -> HA.getBytes(StandardCharsets.UTF_8);
+            case "ha/sessions" -> HA_SESSIONS.getBytes(StandardCharsets.UTF_8);
+            case "ha/switchover" -> "{\"outcome\":\"NO_FOLLOWER_IN_SYNC\"}".getBytes(StandardCharsets.UTF_8);
+            case "engine/ha/probes" -> PROBES.getBytes(StandardCharsets.UTF_8);
+            case "engine/ha/probes/states" -> PROBE_STATES.getBytes(StandardCharsets.UTF_8);
+            case "sessions/meters" -> METERS.getBytes(StandardCharsets.UTF_8);
+            case "engine/meters" -> ENGINE_METERS.getBytes(StandardCharsets.UTF_8);
             case "dictionaries/default-FIX.4.4" -> "<fix/>".getBytes(StandardCharsets.UTF_8);
             case "session-settings-stores" -> "[{\"instanceId\":\"main\",\"persistent\":true}]".getBytes(StandardCharsets.UTF_8);
             case "session-components" -> SESSION_COMPONENTS.getBytes(StandardCharsets.UTF_8);
@@ -200,7 +259,7 @@ class HttpEngineGatewayTest {
     }
 
     private static AdminProperties properties(String engineSslBundle) {
-        return new AdminProperties(Duration.ofSeconds(90), Duration.ofSeconds(2), Path.of("data"), engineSslBundle, false);
+        return new AdminProperties(Duration.ofSeconds(90), REQUEST_TIMEOUT, Path.of("data"), engineSslBundle, false);
     }
 
     private HttpEngineGateway gateway(String engineSslBundle) {
@@ -242,11 +301,13 @@ class HttpEngineGatewayTest {
         assertThat(trading.getConfigIds()).containsExactly("trading", "trading-drp");
         assertThat(trading.getRunningConfigId()).isEqualTo("trading-drp");
         assertThat(trading.getStatus()).isEqualTo(SessionStatus.LOGGED_IN);
+        assertThat(trading.isPendingSettingsUpdate()).isTrue();
         assertThat(trading.getIdentity().getSender().getSubId()).isEqualTo("DR");
         assertThat(trading.getIdentity().getDefaultApplVerId()).isNull();
         SessionSummary dropCopy = groups.get(1).getSessions().get(0);
         assertThat(dropCopy.getStatus()).isEqualTo(SessionStatus.LOGGED_OUT_BY_OPERATOR);
         assertThat(dropCopy.getDesiredState()).isEqualTo(SessionDesiredState.LOGGED_OUT);
+        assertThat(dropCopy.isPendingSettingsUpdate()).isFalse();
         assertThat(dropCopy.getIdentity().getTarget().getLocationId()).isEqualTo("LDN");
     }
 
@@ -290,6 +351,291 @@ class HttpEngineGatewayTest {
         assertThat(bodies.get("PUT sessions/alpha/trading/seqnums")).isEqualTo("{\"outgoing\":42}");
         assertThat(bodies.get("POST sessions/alpha/trading/messages"))
                 .contains("\"messages\":[\"35=B|\",\"35=B|148=again|\"]", "\"separator\":\"|\"", "\"possDup\":true");
+    }
+
+    @Test
+    void aPairNodeReadsItsStatusAndSessions() {
+        HaStatus ha = gateway.getHa("alpha-engine").orElseThrow();
+        assertThat(ha.getMonitoringInstanceId()).isEqualTo("metrics");
+
+        assertThat(ha.getPairName()).isEqualTo("gateway");
+        assertThat(ha.getRole()).isEqualTo(HaRole.LEADER);
+        assertThat(ha.getRoleSince()).isEqualTo(Instant.parse("2026-10-10T10:00:00Z"));
+        assertThat(ha.getPeers()).containsExactly("2", "3");
+        assertThat(ha.getSyncFollowers()).containsExactly("2");
+        assertThat(ha.getFollowerConnections()).singleElement().satisfies(follower -> {
+            assertThat(follower.getLane()).isEqualTo(1);
+            assertThat(follower.isSyncFollower()).isTrue();
+            assertThat(follower.getAppliedOffset()).isEqualTo(4096);
+            assertThat(follower.getLagNanos()).isEqualTo(3_250_000);
+            assertThat(follower.getCipher()).isEqualTo("AES/CTR/NoPadding 256 HmacSHA256");
+        });
+        assertThat(ha.getDroppedFollowers()).singleElement()
+                .satisfies(dropped -> assertThat(dropped.getHeldOffUntil()).isEqualTo(Instant.parse("2026-10-10T10:05:02Z")));
+        assertThat(ha.getSessionSettingsDifferences()).singleElement().satisfies(difference -> {
+            assertThat(difference.getFixSessionId()).isEqualTo("acme.added:VERSION_44:A->B");
+            assertThat(difference.getKind()).isEqualTo(HaStatus.SessionSettingsDifference.Kind.MISSING_HERE);
+        });
+        assertThat(ha.getLanePositions()).singleElement().satisfies(position -> {
+            assertThat(position.getLeadership()).isEqualTo(42);
+            assertThat(position.getOffset()).isEqualTo(2048);
+        });
+        assertThat(gateway.getHaSessions("alpha-engine")).singleElement().satisfies(session -> {
+            assertThat(session.getReplicationMode()).isEqualTo("SYNC_RECEIVED");
+            assertThat(session.getReplicationAckTimeout()).isEqualTo(Duration.ofSeconds(1));
+            assertThat(session.getReplicationQuorum()).isEqualTo(1);
+            assertThat(session.getNotReplicatedReason()).isEqualTo("storage shared with the leader");
+            assertThat(session.getPendingWrites()).isEqualTo(3);
+            assertThat(session.getLostWrites()).isEqualTo(4);
+            assertThat(session.getUnencryptedMessageTypes()).containsExactly("S");
+        });
+    }
+
+    @Test
+    void aSwitchoverMayTakeWhatTheEngineAllowsItBeyondTheRequestTimeout() {
+        switchoverTakes = Duration.ofMillis(2500);
+
+        assertThat(gateway.switchover("alpha-engine", null)).isEqualTo(SwitchoverOutcome.NO_FOLLOWER_IN_SYNC);
+    }
+
+    @Test
+    void aLeaderMadeUnelectableMayTakeAsLongAsASwitchover() {
+        switchoverTakes = Duration.ofMillis(2500);
+
+        gateway.setElectable("alpha-engine", false);
+
+        assertThat(requests).contains("POST ha/electable");
+    }
+
+    @Test
+    void anEngineAnsweringNotFoundHasNoHighAvailability() {
+        statuses.put("GET ha", 404);
+
+        assertThat(gateway.getHa("alpha-engine")).isEmpty();
+    }
+
+    @Test
+    void anUnknownEngineIsNotAnEngineWithoutHighAvailability() {
+        assertThatThrownBy(() -> gateway.getHa("no-such-engine")).isInstanceOf(GatewayException.class);
+    }
+
+    @Test
+    void anUnreachableHighAvailabilityIsAFailureNotAnAbsence() {
+        statuses.put("GET ha", 500);
+
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+    }
+
+    @Test
+    void highAvailabilityReadsShareOneCallWithinTheFreshnessWindowAndAnActionEndsIt() {
+        gateway.getHa("alpha-engine");
+        gateway.getHa("alpha-engine");
+        gateway.getHaSessions("alpha-engine");
+        gateway.getHaSessions("alpha-engine");
+        assertThat(requests).containsExactly("GET ha", "GET ha/sessions");
+
+        gateway.resync("alpha-engine");
+        gateway.getHa("alpha-engine");
+        assertThat(requests).containsExactly("GET ha", "GET ha/sessions", "POST ha/resync", "GET ha");
+
+        clock.step(HttpEngineGateway.STATUS_FRESH);
+        gateway.getHa("alpha-engine");
+        assertThat(requests).endsWith("GET ha", "GET ha");
+    }
+
+    @Test
+    void viewersQueuedBehindAHighAvailabilityReadThatTimedOutShareItsFailure() {
+        failsAfterTheRequestTimeout("GET ha");
+
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+
+        assertThat(requests).containsExactly("GET ha");
+    }
+
+    @Test
+    void viewersQueuedBehindAHighAvailabilitySessionsReadThatTimedOutShareItsFailure() {
+        failsAfterTheRequestTimeout("GET ha/sessions");
+
+        assertThatThrownBy(() -> gateway.getHaSessions("alpha-engine")).isInstanceOf(GatewayException.class);
+        assertThatThrownBy(() -> gateway.getHaSessions("alpha-engine")).isInstanceOf(GatewayException.class);
+
+        assertThat(requests).containsExactly("GET ha/sessions");
+    }
+
+    @Test
+    void viewersQueuedBehindAComponentProbesReadThatTimedOutShareItsFailure() {
+        failsAfterTheRequestTimeout("GET engine/ha/probes/states");
+
+        assertThatThrownBy(() -> gateway.getComponentProbes("alpha-engine", "ha")).isInstanceOf(GatewayException.class);
+        assertThatThrownBy(() -> gateway.getComponentProbes("alpha-engine", "ha")).isInstanceOf(GatewayException.class);
+
+        assertThat(requests).containsExactly("GET engine/ha/probes/states");
+    }
+
+    @Test
+    void viewersQueuedBehindAStatusReadThatTimedOutShareItsFailure() {
+        failsAfterTheRequestTimeout("GET status");
+
+        assertThatThrownBy(() -> gateway.listGroups("alpha-engine")).isInstanceOf(GatewayException.class);
+        assertThatThrownBy(() -> gateway.listGroups("alpha-engine")).isInstanceOf(GatewayException.class);
+
+        assertThat(requests).containsExactly("GET status");
+    }
+
+    @Test
+    void aFailedHighAvailabilityReadOutlastsTheFreshnessWindowSoTheNextPollDoesNotWaitAgain() {
+        failsAfterTheRequestTimeout("GET ha");
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+
+        clock.step(HttpEngineGateway.STATUS_FRESH);
+
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+        assertThat(requests).containsExactly("GET ha");
+    }
+
+    @Test
+    void aFailedStatusReadOutlastsTheFreshnessWindowSoTheNextPollDoesNotWaitAgain() {
+        failsAfterTheRequestTimeout("GET status");
+        assertThatThrownBy(() -> gateway.listGroups("alpha-engine")).isInstanceOf(GatewayException.class);
+
+        clock.step(HttpEngineGateway.STATUS_FRESH);
+
+        assertThatThrownBy(() -> gateway.listGroups("alpha-engine")).isInstanceOf(GatewayException.class);
+        assertThat(requests).containsExactly("GET status");
+    }
+
+    @Test
+    void aHighAvailabilityReadIsTriedAgainARequestTimeoutAfterItFailed() {
+        failsAfterTheRequestTimeout("GET ha");
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+        statuses.clear();
+        takes.clear();
+
+        clock.step(REQUEST_TIMEOUT);
+
+        assertThat(gateway.getHa("alpha-engine")).isPresent();
+    }
+
+    @Test
+    void aStatusReadIsTriedAgainARequestTimeoutAfterItFailed() {
+        failsAfterTheRequestTimeout("GET status");
+        assertThatThrownBy(() -> gateway.listGroups("alpha-engine")).isInstanceOf(GatewayException.class);
+        statuses.clear();
+        takes.clear();
+
+        clock.step(REQUEST_TIMEOUT);
+
+        assertThat(gateway.listGroups("alpha-engine")).isNotEmpty();
+    }
+
+    @Test
+    void anActionForgetsAFailure() {
+        failsAfterTheRequestTimeout("GET ha");
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+        statuses.clear();
+        takes.clear();
+
+        gateway.resync("alpha-engine");
+
+        assertThat(gateway.getHa("alpha-engine")).isPresent();
+    }
+
+    @Test
+    void aSlowAnswerStaysFreshForTheWholeWindow() {
+        takes.put("GET ha", REQUEST_TIMEOUT);
+        takes.put("GET status", REQUEST_TIMEOUT);
+
+        gateway.getHa("alpha-engine");
+        gateway.getHa("alpha-engine");
+        gateway.listGroups("alpha-engine");
+        gateway.listGroups("alpha-engine");
+
+        assertThat(requests).containsExactly("GET ha", "GET status", "GET sessions");
+    }
+
+    @Test
+    void anEngineThatDoesNotAnswerAHighAvailabilityReadFailsItsOtherReadsAtOnce() {
+        hangs("GET ha");
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+
+        assertThatThrownBy(() -> gateway.getHaSessions("alpha-engine")).hasMessageContaining("did not answer");
+        assertThatThrownBy(() -> gateway.getComponentProbes("alpha-engine", "ha")).hasMessageContaining("did not answer");
+        assertThatThrownBy(() -> gateway.listGroups("alpha-engine")).hasMessageContaining("did not answer");
+
+        assertThat(requests).containsExactly("GET ha");
+    }
+
+    @Test
+    void anEngineThatDoesNotAnswerAStatusReadFailsItsOtherReadsAtOnce() {
+        hangs("GET status");
+        assertThatThrownBy(() -> gateway.listGroups("alpha-engine")).isInstanceOf(GatewayException.class);
+
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).hasMessageContaining("did not answer");
+
+        assertThat(requests).containsExactly("GET status");
+    }
+
+    @Test
+    void aFailureTheEngineAnsweredLeavesItsOtherReadsAlone() {
+        failsAfterTheRequestTimeout("GET ha");
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+
+        assertThat(gateway.listGroups("alpha-engine")).isNotEmpty();
+    }
+
+    @Test
+    void allReadsAreTriedAgainARequestTimeoutAfterTheEngineDidNotAnswer() {
+        hangs("GET ha");
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+        hanging.clear();
+        takes.clear();
+
+        clock.step(REQUEST_TIMEOUT);
+
+        assertThat(gateway.listGroups("alpha-engine")).isNotEmpty();
+    }
+
+    @Test
+    void anActionForgetsThatTheEngineDidNotAnswer() {
+        hangs("GET ha");
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+        hanging.clear();
+        takes.clear();
+
+        gateway.resync("alpha-engine");
+
+        assertThat(gateway.listGroups("alpha-engine")).isNotEmpty();
+    }
+
+    private void hangs(String request) {
+        hanging.add(request);
+        takes.put(request, REQUEST_TIMEOUT);
+    }
+
+    private void failsAfterTheRequestTimeout(String request) {
+        statuses.put(request, 500);
+        takes.put(request, REQUEST_TIMEOUT);
+    }
+
+    @Test
+    void highAvailabilityActionsAddressTheEngineAndTheSession() {
+        assertThat(gateway.switchover("alpha-engine", null)).isEqualTo(SwitchoverOutcome.NO_FOLLOWER_IN_SYNC);
+        gateway.setElectable("alpha-engine", false);
+        gateway.resyncSession(trading());
+
+        assertThat(requests).containsExactly("GET ha", "POST ha/switchover", "GET ha", "POST ha/electable", "POST ha/sessions/alpha/trading/resync");
+        assertThat(bodies.get("POST ha/electable")).isEqualTo("{\"electable\":false}");
+    }
+
+    @Test
+    void aComponentsProbesCarryTheirStatesAndItsAlertClears() {
+        assertThat(gateway.getComponentProbes("alpha-engine", "ha")).isNotEmpty();
+        gateway.getComponentProbes("alpha-engine", "ha");
+        assertThat(requests).containsExactly("GET engine/ha/probes/states", "GET engine/ha/probes");
+
+        gateway.clearComponentAlert("alpha-engine", "ha", "ha-followers");
+        assertThat(requests).contains("POST engine/ha/probes/ha-followers/clear");
     }
 
     @Test
@@ -344,14 +690,25 @@ class HttpEngineGatewayTest {
     }
 
     @Test
-    void anEnginesAlertsAreTheWorstFirstThenTheOldestNamedAfterTheSession() {
+    void anEnginesAlertsAreTheWorstFirstThenTheOldestNamedAfterTheSessionOrTheComponent() {
         alertsVersion = 5L;
 
         assertThat(gateway.listAlerts("alpha-engine"))
-                .extracting(alert -> alert.getGroup() + "." + alert.getSessionId() + "/" + alert.getConfigId() + " "
-                        + alert.getProbe() + " " + alert.getLevel())
+                .extracting(alert -> (alert.getComponent() != null ? alert.getComponent()
+                        : alert.getGroup() + "." + alert.getSessionId() + "/" + alert.getConfigId()) + " " + alert.getProbe() + " "
+                        + alert.getLevel())
                 .containsExactly("beta.drop-copy/drop-copy queue CRITICAL", "alpha.trading/trading-drp session-down CRITICAL",
+                        "ha ha-followers MAJOR", "gamma.replica/replica async-store-resource MAJOR",
                         "alpha.trading/trading-drp queue WARNING");
+    }
+
+    @Test
+    void anAlertOfASessionTheEngineDoesNotRunIsKeptAndSaysSo() {
+        alertsVersion = 5L;
+
+        assertThat(gateway.listAlerts("alpha-engine")).filteredOn(alert -> alert.getComponent() == null)
+                .extracting(ActiveAlert::getSessionId, ActiveAlert::isSessionListed)
+                .containsExactly(tuple("drop-copy", true), tuple("trading", true), tuple("replica", false), tuple("trading", true));
     }
 
     @Test
@@ -359,8 +716,8 @@ class HttpEngineGatewayTest {
         alertsVersion = 5L;
 
         assertThat(gateway.listAlerts("alpha-engine")).extracting(ActiveAlert::getProbe, ActiveAlert::getRunbookUrl)
-                .containsExactly(tuple("queue", null), tuple("session-down", null),
-                        tuple("queue", URI.create("https://wiki.example.com/queue")));
+                .containsExactly(tuple("queue", null), tuple("session-down", null), tuple("ha-followers", null),
+                        tuple("async-store-resource", null), tuple("queue", URI.create("https://wiki.example.com/queue")));
     }
 
     @Test
@@ -368,6 +725,12 @@ class HttpEngineGatewayTest {
         assertThat(gateway.getMeters("alpha-engine")).singleElement().satisfies(session -> assertThat(session.getMeters())
                 .extracting(Meter::getName, Meter::getType, Meter::isCustom)
                 .containsExactly(tuple("messages.read.latency", Meter.Type.TIMER, false), tuple("orders.received", Meter.Type.COUNTER, true)));
+    }
+
+    @Test
+    void anEngineMeterSaysWhetherItHasPercentilesAndAMeterOfAnUnknownTypeIsLeftOut() {
+        assertThat(gateway.getEngineMeters("alpha-engine")).extracting(Meter::getName, Meter::isPercentiles)
+                .containsExactly(tuple("ha.follower.lag", true), tuple("ha.follower.ack.latency", false));
     }
 
     @Test
@@ -515,11 +878,13 @@ class HttpEngineGatewayTest {
         JsonMapper json = JsonMapper.builder().build();
         JsonNode settings = json.readTree("{\"fixSessionType\":\"ACCEPTOR\"}");
 
-        gateway.updateSessionSettings(trading(), settings);
+        gateway.updateSessionSettings(trading(), settings, false);
+        gateway.updateSessionSettings(trading(), settings, true);
         gateway.removeSession(trading());
         gateway.addSession("alpha-engine", "main", settings);
 
-        assertThat(requests).contains("PUT sessions/alpha/trading/settings", "DELETE sessions/alpha/trading/settings",
+        assertThat(requests).contains("PUT sessions/alpha/trading/settings?restart=false",
+                "PUT sessions/alpha/trading/settings?restart=true", "DELETE sessions/alpha/trading/settings",
                 "POST session-settings-stores/main/sessions");
         assertThat(bodies.get("POST session-settings-stores/main/sessions")).isEqualTo("{\"fixSessionType\":\"ACCEPTOR\"}");
     }

@@ -15,6 +15,8 @@
  */
 package org.lolaf.staffix.admin.simulator;
 
+import org.jspecify.annotations.Nullable;
+import org.lolaf.staffix.api.ComponentProbeScope;
 import org.lolaf.staffix.api.FixInitiatorTarget;
 import org.lolaf.staffix.api.InstanceProvider;
 import org.lolaf.staffix.api.admin.AdminApi;
@@ -22,9 +24,12 @@ import org.lolaf.staffix.api.admin.FixAcceptorSessions;
 import org.lolaf.staffix.api.admin.FixInitiatorTargets;
 import org.lolaf.staffix.api.admin.FixSessionComponents;
 import org.lolaf.staffix.api.alerting.ProbeDefinition;
+import org.lolaf.staffix.api.alerting.ProbeId;
+import org.lolaf.staffix.api.alerting.ProbeScope;
 import org.lolaf.staffix.api.alerting.ProbeState;
 import org.lolaf.staffix.api.alerting.ProbesListener;
-import org.lolaf.staffix.api.alerting.SessionProbeState;
+import org.lolaf.staffix.api.alerting.ScopedProbeState;
+import org.lolaf.staffix.api.ha.HaAdmin;
 import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
 import org.lolaf.staffix.api.monitoring.FixMeterDescriptor;
@@ -32,6 +37,7 @@ import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringContext;
 import org.lolaf.staffix.api.session.FixSession;
 import org.lolaf.staffix.api.session.FixSession.FixSessionType;
 import org.lolaf.staffix.api.session.FixSessionId;
+import org.lolaf.staffix.api.session.FixSessionProbeScope;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 
@@ -46,6 +52,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -56,6 +63,7 @@ import java.util.stream.Stream;
 final class SimulatedEngine implements AdminApi {
 
     private static final String SETTINGS_STORE = "simulated";
+    private static final ProbeScope HA_SCOPE = ComponentProbeScope.of("ha");
 
     private final String engineId;
     private final List<SimulatedConnection> connections;
@@ -65,6 +73,9 @@ final class SimulatedEngine implements AdminApi {
     private final Map<SimulatedConnection, SimulatedProbes> probes = new LinkedHashMap<>();
     private final List<ProbesListener> probesListeners = new CopyOnWriteArrayList<>();
     private long ticks;
+    @Nullable
+    private SimulatedHaPair.Node ha;
+    private boolean standby;
 
     SimulatedEngine(String engineId, List<SimulatedConnection> connections, List<FixMessagesLoggerSettings> loggers,
                     List<FixSessionsPluginSettings<?>> plugins) {
@@ -79,26 +90,92 @@ final class SimulatedEngine implements AdminApi {
      * Listeners are told after the engine's lock is released, as staffix tells them from its probes thread.
      */
     void tick(Random random) {
-        List<Map.Entry<FixSessionId, ProbeState>> transitions = tickSessions(random);
+        if (ha != null) {
+            ha.tick();
+        }
+        List<Map.Entry<ProbeScope, ProbeState>> transitions = new ArrayList<>(tickSessions(random));
+        if (ha != null) {
+            ha.evaluateProbes().forEach(state -> transitions.add(Map.entry(HA_SCOPE, state)));
+        }
         transitions.forEach(transition -> probesListeners.forEach(listener ->
                 listener.onAlertTransition(transition.getKey(), transition.getValue())));
     }
 
-    private synchronized List<Map.Entry<FixSessionId, ProbeState>> tickSessions(Random random) {
+    private synchronized List<Map.Entry<ProbeScope, ProbeState>> tickSessions(Random random) {
+        if (standby) {
+            return standDown();
+        }
         connections.forEach(connection -> connection.running().tick(random));
         long tick = ticks++;
         Instant now = Instant.now();
-        List<Map.Entry<FixSessionId, ProbeState>> transitions = new ArrayList<>();
+        List<Map.Entry<ProbeScope, ProbeState>> transitions = new ArrayList<>();
         for (SimulatedConnection connection : connections) {
             SimulatedSession running = connection.running();
             probes(connection).tick(tick, running.status(), now)
-                    .forEach(state -> transitions.add(Map.entry(running.fixSessionId(), state)));
+                    .forEach(state -> transitions.add(Map.entry(FixSessionProbeScope.of(running.fixSessionId()), state)));
+        }
+        return transitions;
+    }
+
+    synchronized void joinPair(SimulatedHaPair.Node node, boolean leading) {
+        ha = node;
+        setLeading(leading);
+    }
+
+    /**
+     * A standby holds its sessions down without a Logout, and takes them up when it leads.
+     */
+    synchronized void setLeading(boolean leading) {
+        standby = !leading;
+        connections.forEach(connection -> connection.running().drop(2));
+    }
+
+    /**
+     * Takes the leader's sequence numbers, as the replicated store would hold them.
+     */
+    synchronized void replicate(SimulatedEngine leader) {
+        Map<FixSessionId, SimulatedSession> leaderSessions = leader.runningConfigs().stream()
+                .collect(Collectors.toMap(SimulatedSession::fixSessionId, session -> session));
+        for (SimulatedConnection connection : connections) {
+            SimulatedSession session = connection.running();
+            SimulatedSession source = leaderSessions.get(session.fixSessionId());
+            if (source != null) {
+                session.incomingSeqNum = source.incomingSeqNum;
+                session.outgoingSeqNum = source.outgoingSeqNum;
+            }
+        }
+    }
+
+    synchronized Optional<SimulatedHaPair.Node> haNode() {
+        return Optional.ofNullable(ha);
+    }
+
+    private void requireLeading() {
+        if (standby) {
+            throw new IllegalStateException("Engine " + engineId + " does not lead: session actions run on the leader");
+        }
+    }
+
+    private List<Map.Entry<ProbeScope, ProbeState>> standDown() {
+        List<Map.Entry<ProbeScope, ProbeState>> transitions = new ArrayList<>();
+        for (SimulatedConnection connection : connections) {
+            probes(connection).standDown()
+                    .forEach(state -> transitions.add(Map.entry(FixSessionProbeScope.of(connection.running().fixSessionId()), state)));
         }
         return transitions;
     }
 
     private SimulatedProbes probes(SimulatedConnection connection) {
-        return probes.computeIfAbsent(connection, added -> new SimulatedProbes(probes.size()));
+        SimulatedProbes existing = probes.get(connection);
+        if (existing != null) {
+            return existing;
+        }
+        SimulatedProbes added = new SimulatedProbes(probes.size());
+        if (ha != null && SimulatedHaPair.refused(connection.running().fixSessionId())) {
+            added.watchRefusal(SimulatedHaPair.REFUSAL);
+        }
+        probes.put(connection, added);
+        return added;
     }
 
     /**
@@ -120,16 +197,19 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized void logonSession(FixSessionId fixSessionId) {
+        requireLeading();
         running(fixSessionId).logon();
     }
 
     @Override
     public synchronized void logoutSession(FixSessionId fixSessionId) {
+        requireLeading();
         running(fixSessionId).logout();
     }
 
     @Override
     public synchronized void resetSession(FixSessionId fixSessionId, ResetFixSessionMode resetFixSessionMode) {
+        requireLeading();
         SimulatedSession session = running(fixSessionId);
         switch (resetFixSessionMode) {
             case LOGOUT_LOGON_RESET_NUM_FLAG -> {
@@ -150,11 +230,13 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized void setIncomingSeqNum(FixSessionId fixSessionId, long incomingSeqNum) {
+        requireLeading();
         running(fixSessionId).incomingSeqNum = incomingSeqNum;
     }
 
     @Override
     public synchronized void setOutgoingSeqNum(FixSessionId fixSessionId, long outgoingSeqNum) {
+        requireLeading();
         running(fixSessionId).outgoingSeqNum = outgoingSeqNum;
     }
 
@@ -170,6 +252,7 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized void sendFixMessage(FixSessionId fixSessionId, String fixMessage, char separator, boolean possDupFlag) {
+        requireLeading();
         SimulatedSession session = running(fixSessionId);
         requireLoggedIn(session, "Sending");
         List<String> tags = Stream.of(fixMessage.split(Pattern.quote(String.valueOf(separator))))
@@ -195,16 +278,20 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public void reloadFixSessionsSettingsStore(String instanceId) {
-        if (!SETTINGS_STORE.equals(instanceId)) {
-            throw new IllegalArgumentException("Unknown settings store '" + instanceId + "', known: " + SETTINGS_STORE);
-        }
+    public void reloadFixSessionsSettingsStore(String instanceId, boolean restartLiveSessions) {
+        requireKnownStore(instanceId);
     }
 
     @Override
     public boolean isFixSessionsSettingsStorePersistent(String instanceId) {
-        reloadFixSessionsSettingsStore(instanceId);
+        requireKnownStore(instanceId);
         return false;
+    }
+
+    private static void requireKnownStore(String instanceId) {
+        if (!SETTINGS_STORE.equals(instanceId)) {
+            throw new IllegalArgumentException("Unknown settings store '" + instanceId + "', known: " + SETTINGS_STORE);
+        }
     }
 
     @Override
@@ -214,7 +301,7 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized void addFixSessionSettings(String storeInstanceId, FixSessionSettings settings) {
-        reloadFixSessionsSettingsStore(storeInstanceId);
+        requireKnownStore(storeInstanceId);
         requireUnusedName(settings.getFixSessionId(), null);
         String acceptor = connections.stream()
                 .filter(connection -> connection.type == FixSessionType.ACCEPTOR)
@@ -226,16 +313,20 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public synchronized void updateFixSessionSettings(FixSessionId fixSessionId, FixSessionSettings settings) {
+    public synchronized void updateFixSessionSettings(FixSessionId fixSessionId, FixSessionSettings settings, boolean restartLiveSession) {
         SimulatedConnection connection = stored(fixSessionId, settings.getFixSessionType())
                 .orElseThrow(() -> noStoreHolds(fixSessionId));
         if (!settings.getFixSessionId().equals(fixSessionId)) {
             if (connection.type == FixSessionType.INITIATOR) {
                 throw new IllegalArgumentException("An initiator session's id is set by the initiator's targets");
             }
+            if (!restartLiveSession) {
+                throw new IllegalArgumentException("Changing session " + fixSessionId + " to " + settings.getFixSessionId()
+                        + " replaces it, which restarts it: ask for the restart");
+            }
             requireUnusedName(settings.getFixSessionId(), fixSessionId);
         }
-        connection.restartOn(settings);
+        connection.update(settings, restartLiveSession);
     }
 
     @Override
@@ -293,32 +384,54 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public synchronized List<ProbeDefinition> getProbeDefinitions(FixSessionId fixSessionId) {
-        return probes(connectionRunning(fixSessionId)).definitions();
+    public synchronized List<FixMeterDescriptor> getEngineMeters() {
+        return ha == null ? List.of() : DemoHaTelemetry.TIMERS;
     }
 
     @Override
-    public synchronized List<ProbeState> getProbeStates(FixSessionId fixSessionId) {
-        return probes(connectionRunning(fixSessionId)).states();
+    public synchronized List<ProbeScope> getComponentProbeScopes() {
+        return ha == null ? List.of() : List.of(HA_SCOPE);
     }
 
     @Override
-    public synchronized List<SessionProbeState> getActiveAlerts() {
-        List<SessionProbeState> active = new ArrayList<>();
+    public synchronized List<ProbeDefinition> getProbeDefinitions(ProbeScope scope) {
+        return scope.equals(HA_SCOPE) ? ha.probes().definitions() : probes(connectionRunning(scope)).definitions();
+    }
+
+    @Override
+    public synchronized List<ProbeState> getProbeStates(ProbeScope scope) {
+        return scope.equals(HA_SCOPE) ? ha.probes().states() : probes(connectionRunning(scope)).states();
+    }
+
+    @Override
+    public synchronized List<ScopedProbeState> getActiveAlerts() {
+        List<ScopedProbeState> active = new ArrayList<>();
         for (SimulatedConnection connection : connections) {
             for (ProbeState state : probes(connection).states()) {
                 if (state.getAlert().isPresent()) {
-                    active.add(new SessionProbeState(connection.running().fixSessionId(), state,
+                    active.add(new ScopedProbeState(FixSessionProbeScope.of(connection.running().fixSessionId()), state,
                             probes(connection).runbookUrl(state.getProbeName())));
                 }
             }
+        }
+        if (ha != null) {
+            ha.probes().states().stream().filter(state -> state.getAlert().isPresent())
+                    .forEach(state -> active.add(new ScopedProbeState(HA_SCOPE, state, null)));
         }
         return active;
     }
 
     @Override
-    public synchronized boolean clearAlert(FixSessionId fixSessionId, String probeName) {
-        return probes(connectionRunning(fixSessionId)).clear(probeName);
+    public synchronized boolean clearAlert(ProbeId probeId) {
+        if (probeId.getScope().equals(HA_SCOPE)) {
+            return false;
+        }
+        return probes(connectionRunning(probeId.getScope())).clear(probeId.getName());
+    }
+
+    @Override
+    public synchronized Optional<HaAdmin> getHa() {
+        return Optional.ofNullable(ha);
     }
 
     @Override
@@ -331,11 +444,11 @@ final class SimulatedEngine implements AdminApi {
         probesListeners.remove(listener);
     }
 
-    private SimulatedConnection connectionRunning(FixSessionId fixSessionId) {
+    private SimulatedConnection connectionRunning(ProbeScope scope) {
         return connections.stream()
-                .filter(connection -> connection.running().fixSessionId().equals(fixSessionId))
+                .filter(connection -> FixSessionProbeScope.of(connection.running().fixSessionId()).equals(scope))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("No initiator or acceptor manages session " + fixSessionId));
+                .orElseThrow(() -> new IllegalArgumentException("The engine evaluates no probes of " + scope));
     }
 
     @Override

@@ -22,10 +22,14 @@ import org.lolaf.staffix.admin.server.dictionaries.DictionaryRef;
 import org.lolaf.staffix.admin.server.engines.EngineGateway;
 import org.lolaf.staffix.admin.server.engines.GatewayException;
 import org.lolaf.staffix.admin.server.engines.SessionRef;
+import org.lolaf.staffix.admin.server.ha.HaSession;
+import org.lolaf.staffix.admin.server.ha.HaStatus;
+import org.lolaf.staffix.admin.server.ha.SwitchoverOutcome;
 import org.lolaf.staffix.admin.server.sessions.ApplicationSetting;
 import org.lolaf.staffix.admin.server.sessions.ResetMode;
 import org.lolaf.staffix.admin.server.sessions.SessionDetail;
 import org.lolaf.staffix.admin.server.sessions.SessionGroup;
+import org.lolaf.staffix.admin.server.metrics.Meter;
 import org.lolaf.staffix.admin.server.metrics.SessionMeters;
 import org.lolaf.staffix.admin.server.sessions.SessionComponents;
 import org.lolaf.staffix.admin.server.sessions.SessionSettingsStore;
@@ -34,6 +38,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -95,8 +100,8 @@ class SimulatedEngineGateway implements EngineGateway {
     }
 
     @Override
-    public void updateSessionSettings(SessionRef session, JsonNode settings) {
-        engine(session.getEngineId()).updateSessionSettings(session, settings);
+    public void updateSessionSettings(SessionRef session, JsonNode settings, boolean restart) {
+        engine(session.getEngineId()).updateSessionSettings(session, settings, restart);
     }
 
     @Override
@@ -125,6 +130,12 @@ class SimulatedEngineGateway implements EngineGateway {
     @Override
     public List<SessionMeters> getMeters(String engineId) {
         return engine(engineId).meters();
+    }
+
+    @Override
+    public List<Meter> getEngineMeters(String engineId) {
+        engine(engineId);
+        return List.of();
     }
 
     @Override
@@ -217,6 +228,52 @@ class SimulatedEngineGateway implements EngineGateway {
     @Override
     public List<SessionProbe> getProbes(SessionRef session) {
         return List.of();
+    }
+
+    @Override
+    public List<SessionProbe> getComponentProbes(String engineId, String component) {
+        return List.of();
+    }
+
+    @Override
+    public void clearComponentAlert(String engineId, String component, String probe) {
+        throw GatewayException.rejected("Probe " + probe + " is not in alert, or its alert cannot be cleared by hand");
+    }
+
+    @Override
+    public Optional<HaStatus> getHa(String engineId) {
+        engine(engineId);
+        return Optional.empty();
+    }
+
+    @Override
+    public List<HaSession> getHaSessions(String engineId) {
+        throw noHighAvailability(engineId);
+    }
+
+    @Override
+    public SwitchoverOutcome switchover(String engineId, @Nullable String successor) {
+        throw noHighAvailability(engineId);
+    }
+
+    @Override
+    public void setElectable(String engineId, boolean electable) {
+        throw noHighAvailability(engineId);
+    }
+
+    @Override
+    public void resync(String engineId) {
+        throw noHighAvailability(engineId);
+    }
+
+    @Override
+    public void resyncSession(SessionRef session) {
+        throw noHighAvailability(session.getEngineId());
+    }
+
+    private GatewayException noHighAvailability(String engineId) {
+        engine(engineId);
+        return GatewayException.notFound("This engine has no high availability");
     }
 
     /**

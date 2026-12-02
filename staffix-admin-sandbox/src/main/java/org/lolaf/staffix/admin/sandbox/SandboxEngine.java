@@ -26,11 +26,14 @@ import org.lolaf.staffix.api.FixInitiatorBuilder;
 import org.lolaf.staffix.api.FixInitiatorTarget;
 import org.lolaf.staffix.api.alerting.FixAlertsPublisherSettings;
 import org.lolaf.staffix.api.application.FixApplication;
+import org.lolaf.staffix.api.ha.HaSettings;
 import org.lolaf.staffix.api.monitoring.FixMonitoringConstants;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
 import org.lolaf.staffix.api.session.FixSession.FixSessionType;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionSettings;
+import org.lolaf.staffix.api.session.FixSessionSettings.HaSessionSettings;
+import org.lolaf.staffix.api.session.FixSessionSettings.HaSessionSettings.ReplicationMode;
 import org.lolaf.staffix.api.session.FixSessionSettings.SessionScheduleSettings;
 import org.lolaf.staffix.api.session.FixSessionsSettingsStore;
 import org.lolaf.staffix.api.session.FixSessionsSettingsStoreSettings;
@@ -56,6 +59,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /**
  * One sandbox engine: its acceptors and initiators, exporting metrics and FIX logs over OTLP and announcing itself
@@ -66,6 +70,7 @@ import java.util.concurrent.TimeUnit;
 final class SandboxEngine {
 
     static final String METRICS = "metrics";
+    private static final Duration CONNECTION_RETRY = Duration.ofSeconds(1);
 
     private final String engineId;
     private final SandboxSettings settings;
@@ -74,25 +79,46 @@ final class SandboxEngine {
     private FixMessagesStoreSettings messagesStore = MemoryMessageStoreSettings.builder().build();
     private FixAlertsPublisherSettings alertsPublisher = Slf4jAlertsPublisherSettings.builder().build();
     private DataSource acceptorsSessionsDatabase;
+    private Predicate<Session> sessionsInDatabase = session -> true;
+    private HaSettings highAvailability;
     private FixEngine engine;
 
-    record Session(FixSessionId fixSessionId, FixApplication application, boolean windowClosed) {
+    record Session(FixSessionId fixSessionId, FixApplication application, boolean windowClosed,
+                   ReplicationMode replicationMode, boolean resetSeqNumOnLogon) {
 
         static Session of(String group, String name, String sender, String target, FixApplication application) {
-            return new Session(id(group, name, sender, target), application, false);
+            return of(id(group, name, sender, target), application);
         }
 
         static Session fixt(String group, String name, String sender, String target, FixApplication application) {
-            return new Session(FixSessionId.ofFIXT11(FixApplVerID.FIX50SP2, FixSessionId.FixSessionIdBuilder.builder()
-                    .group(group).name(name).senderCompID(sender).targetCompID(target).build()), application, false);
+            return of(FixSessionId.ofFIXT11(FixApplVerID.FIX50SP2, FixSessionId.FixSessionIdBuilder.builder()
+                    .group(group).name(name).senderCompID(sender).targetCompID(target).build()), application);
         }
 
         static Session backup(String group, String name, String sender, String target) {
-            return new Session(id(group, name, sender, target), null, false);
+            return of(id(group, name, sender, target), null);
         }
 
         Session withWindowClosed() {
-            return new Session(fixSessionId, application, true);
+            return new Session(fixSessionId, application, true, replicationMode, resetSeqNumOnLogon);
+        }
+
+        /**
+         * Resetting on logon would hide the sequence numbers a failover must carry on.
+         */
+        Session replicated(ReplicationMode mode) {
+            return new Session(fixSessionId, application, windowClosed, mode, false);
+        }
+
+        /**
+         * The counterparty of a {@link #replicated} session.
+         */
+        Session keepingSeqNums() {
+            return new Session(fixSessionId, application, windowClosed, replicationMode, false);
+        }
+
+        private static Session of(FixSessionId id, FixApplication application) {
+            return new Session(id, application, false, ReplicationMode.NONE, true);
         }
 
         private static FixSessionId id(String group, String name, String sender, String target) {
@@ -102,9 +128,14 @@ final class SandboxEngine {
     }
 
     /**
-     * A backup's session only gives its id: it runs on its main target's settings and application.
+     * A backup's session only gives its id: it runs on its main target's settings and application. Several ports are
+     * endpoints of the same session, tried in turn: both nodes of a pair, only its leader listening.
      */
-    record Target(Session session, int port) {
+    record Target(Session session, List<Integer> ports) {
+
+        Target(Session session, Integer... ports) {
+            this(session, List.of(ports));
+        }
     }
 
     private record Acceptor(int port, List<Session> sessions) {
@@ -138,6 +169,11 @@ final class SandboxEngine {
         return this;
     }
 
+    SandboxEngine highAvailability(HaSettings ha) {
+        highAvailability = ha;
+        return this;
+    }
+
     /**
      * Keeps the acceptors' sessions in the database's {@code fix_sessions_settings} table instead of in memory, seeded
      * with the sessions declared here only while the engine has none there yet.
@@ -145,6 +181,14 @@ final class SandboxEngine {
     SandboxEngine acceptorsSessionsIn(DataSource database) {
         acceptorsSessionsDatabase = database;
         return this;
+    }
+
+    /**
+     * Keeps only the matching sessions there, the others staying in memory, in a store of their own.
+     */
+    SandboxEngine acceptorsSessionsIn(DataSource database, Predicate<Session> sessions) {
+        sessionsInDatabase = sessions;
+        return acceptorsSessionsIn(database);
     }
 
     void start() {
@@ -160,6 +204,7 @@ final class SandboxEngine {
                                 .interval(Duration.ofSeconds(10))
                                 .build())
                         .build())
+                .highAvailability(highAvailability)
                 .fixMessagesStore(messagesStore)
                 .fixAlertsPublisher(alertsPublisher)
                 .fixMessagesLogger(OtlpMessagesLoggerSettings.builder()
@@ -180,18 +225,29 @@ final class SandboxEngine {
                         .rttLatencyEnabled(true)
                         .clockOffsetEnabled(true)
                         .build());
+        Map<String, List<String>> acceptorsStores = new LinkedHashMap<>();
         acceptors.forEach((instanceId, acceptor) -> {
-            List<FixSessionSettings> sessions = new ArrayList<>();
+            List<FixSessionSettings> inDatabase = new ArrayList<>();
+            List<FixSessionSettings> inMemory = new ArrayList<>();
             acceptor.sessions().forEach(session -> {
                 applications.application(session.fixSessionId().getQualifiedName(), session.application());
-                sessions.add(settings(session, FixSessionType.ACCEPTOR));
+                boolean stored = acceptorsSessionsDatabase != null && sessionsInDatabase.test(session);
+                (stored ? inDatabase : inMemory).add(settings(session, FixSessionType.ACCEPTOR));
             });
-            builder.fixSessionsSettingsStore(acceptorsSessionsDatabase == null
-                    ? MemorySessionsSettingsStoreSettings.builder().instanceId(instanceId).fixSessionSettings(sessions).build()
-                    : seeded(JdbcSessionsSettingsStoreSettings.builder()
-                    .instanceId(instanceId)
-                    .dataSource(acceptorsSessionsDatabase)
-                    .build(), sessions));
+            List<String> stores = new ArrayList<>();
+            if (acceptorsSessionsDatabase != null) {
+                builder.fixSessionsSettingsStore(seeded(JdbcSessionsSettingsStoreSettings.builder()
+                        .instanceId(instanceId)
+                        .dataSource(acceptorsSessionsDatabase)
+                        .build(), inDatabase));
+                stores.add(instanceId);
+            }
+            if (!inMemory.isEmpty()) {
+                String memoryStore = acceptorsSessionsDatabase == null ? instanceId : instanceId + "-memory";
+                builder.fixSessionsSettingsStore(MemorySessionsSettingsStoreSettings.builder().instanceId(memoryStore).fixSessionSettings(inMemory).build());
+                stores.add(memoryStore);
+            }
+            acceptorsStores.put(instanceId, stores);
         });
         MemorySessionsSettingsStoreSettings.MemorySessionsSettingsStoreSettingsBuilder initiatorsStore =
                 MemorySessionsSettingsStoreSettings.builder().instanceId("initiators");
@@ -207,11 +263,12 @@ final class SandboxEngine {
         acceptors.forEach((instanceId, acceptor) -> engine.newAcceptor(FixAcceptorBuilder.builder()
                 .instanceId(instanceId)
                 .bindAddress(new InetSocketAddress("localhost", acceptor.port()))
-                .targetFixSessionsSettingsStoreInstancesIds(List.of(instanceId))
+                .targetFixSessionsSettingsStoreInstancesIds(acceptorsStores.get(instanceId))
                 .build()).start());
         initiators.forEach(initiator -> {
             FixInitiatorBuilder.FixInitiatorBuilderBuilder<?, ?> fixInitiator = FixInitiatorBuilder.builder()
                     .instanceId(initiator.instanceId())
+                    .connectionRetry(CONNECTION_RETRY)
                     .mainTarget(target(initiator.main()));
             initiator.backups().forEach(backup -> fixInitiator.backupTarget(target(backup)));
             engine.newInitiator(fixInitiator.build()).start();
@@ -246,10 +303,10 @@ final class SandboxEngine {
     }
 
     private static FixInitiatorTarget target(Target target) {
-        return FixInitiatorTarget.builder()
-                .fixSessionId(target.session().fixSessionId())
-                .connectAddress(new InetSocketAddress("localhost", target.port()))
-                .build();
+        FixInitiatorTarget.FixInitiatorTargetBuilder fixTarget = FixInitiatorTarget.builder()
+                .fixSessionId(target.session().fixSessionId());
+        target.ports().forEach(port -> fixTarget.connectAddress(new InetSocketAddress("localhost", port)));
+        return fixTarget.build();
     }
 
     private static FixSessionSettings settings(Session session, FixSessionType type) {
@@ -261,7 +318,11 @@ final class SandboxEngine {
                 .rttMeasurementSettings(FixSessionSettings.RttMeasurementSettings.builder()
                         .probeInterval(Duration.ofSeconds(2))
                         .build())
-                .resetSeqNumOnLogon(true);
+                .highAvailability(HaSessionSettings.builder()
+                        .replicationMode(session.replicationMode())
+                        .syncAckLatencyEnabled(true)
+                        .build())
+                .resetSeqNumOnLogon(session.resetSeqNumOnLogon());
         if (session.windowClosed()) {
             settings.sessionScheduleSettings(openOnlyTheFirstMinuteOfToday());
         }

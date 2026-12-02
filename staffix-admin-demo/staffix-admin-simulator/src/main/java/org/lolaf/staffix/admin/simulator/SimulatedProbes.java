@@ -51,13 +51,15 @@ final class SimulatedProbes {
     private int downTicks;
     private long lastTick;
     private long largeOrderClearedCycle = -1;
+    @Nullable
+    private String refusal;
 
     SimulatedProbes(int sessionIndex) {
         probes.add(new Probe(ProbeDefinition.builder()
                 .name("session-down")
                 .description("Logged out inside its session time for longer than " + SESSION_DOWN_DELAY.toSeconds() + "s")
                 .evaluationInterval(Duration.ofSeconds(1))
-                .onlyWhileLoggedIn(false)
+                .onlyWhileActive(false)
                 .build()));
         if (sessionIndex % 3 == 0) {
             probes.add(new Probe(ProbeDefinition.builder()
@@ -73,7 +75,7 @@ final class SimulatedProbes {
                     .name("async-store-queue")
                     .description("Messages waiting in the async store queue to be persisted")
                     .evaluationInterval(Duration.ofSeconds(10))
-                    .onlyWhileLoggedIn(false)
+                    .onlyWhileActive(false)
                     .build()));
         }
         if (sessionIndex % 5 == 2) {
@@ -86,6 +88,26 @@ final class SimulatedProbes {
                     .build()));
         }
         this.offset = sessionIndex * 37;
+    }
+
+    /**
+     * As staffix's {@code ha-replication}, raised for as long as the follower refuses the session.
+     */
+    void watchRefusal(String reason) {
+        refusal = reason;
+        probes.add(new Probe(ProbeDefinition.builder()
+                .name("ha-replication")
+                .description("While leading: a send went out without the follower's ack, or a follower refuses the session")
+                .evaluationInterval(Duration.ofSeconds(1))
+                .onlyWhileActive(false)
+                .build()));
+    }
+
+    /**
+     * A standby evaluates nothing: returns the alerts this ends, as staffix reports them cleared.
+     */
+    List<ProbeState> standDown() {
+        return probes.stream().filter(Probe::suspend).map(Probe::state).toList();
     }
 
     List<ProbeDefinition> definitions() {
@@ -126,7 +148,7 @@ final class SimulatedProbes {
         List<ProbeState> transitions = new ArrayList<>();
         boolean loggedIn = status == FixSessionStatus.LOGGED_IN;
         for (Probe probe : probes) {
-            if (probe.definition.isOnlyWhileLoggedIn() && !loggedIn) {
+            if (probe.definition.isOnlyWhileActive() && !loggedIn) {
                 if (probe.suspend()) {
                     transitions.add(probe.state());
                 }
@@ -143,6 +165,7 @@ final class SimulatedProbes {
             case "session-down" -> downTicks > SESSION_DOWN_DELAY.toSeconds() ? Alert.critical("down for " + downTicks + "s") : null;
             case "order-flow" -> orderFlow((int) ((tick + offset) % ORDER_FLOW_CYCLE));
             case LARGE_ORDER -> largeOrder(tick + offset);
+            case "ha-replication" -> Alert.major("the follower refuses the session: " + refusal);
             default -> queue((int) ((tick + offset) % QUEUE_CYCLE));
         };
     }
@@ -171,7 +194,7 @@ final class SimulatedProbes {
         return phase >= 50 && phase < 80 ? Alert.warning((250 + phase * 7) + " events queued, WARNING from 250") : null;
     }
 
-    private static final class Probe {
+    static final class Probe {
 
         final ProbeDefinition definition;
         @Nullable Alert alert;

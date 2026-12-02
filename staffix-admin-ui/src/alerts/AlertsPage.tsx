@@ -19,10 +19,19 @@ import type { Schemas } from '../api/client'
 import { sessionRoute, useAlerts } from '../api/queries'
 import { AlertLevelTag } from './AlertLevelTag'
 import { AlertSince } from './AlertSince'
-import { ClearAlertButton } from './ClearAlertButton'
+import { ClearAlertButton, ClearComponentAlertButton } from './ClearAlertButton'
 import { RunbookLink } from './RunbookLink'
 
 type ActiveAlert = Schemas['ActiveAlert']
+
+/**
+ * Null for an alert of an engine component, such as its high availability, which belongs to no session.
+ */
+function sessionRefOf(alert: ActiveAlert) {
+  return alert.sessionListed && alert.group != null && alert.sessionId != null
+    ? { engineId: alert.engineId, group: alert.group, sessionId: alert.sessionId }
+    : null
+}
 
 /**
  * Every engine's ongoing alerts in one table, as the console receives them: the worst first, then the oldest.
@@ -46,26 +55,31 @@ export function AlertsPage() {
       )}
       <Table<ActiveAlert>
         size="small"
-        rowKey={(alert) => `${alert.engineId}/${alert.group}/${alert.sessionId}/${alert.probe}`}
+        rowKey={(alert) => `${alert.engineId}/${alert.component ?? `${alert.group}/${alert.sessionId}`}/${alert.probe}`}
         dataSource={alerts.data.alerts}
         pagination={false}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No ongoing alert" /> }}
-        onRow={(alert) => ({
-          onClick: () => navigate({
-            pathname: sessionRoute({ engineId: alert.engineId, group: alert.group, sessionId: alert.sessionId }),
-            search: '?tab=alerts',
-          }),
-          style: { cursor: 'pointer' },
-        })}
+        onRow={(alert) => {
+          const sessionRef = sessionRefOf(alert)
+          if (sessionRef) {
+            return { onClick: () => navigate({ pathname: sessionRoute(sessionRef), search: '?tab=alerts' }), style: { cursor: 'pointer' } }
+          }
+          return alert.component === 'ha' || alert.component == null ? { onClick: () => navigate('/ha'), style: { cursor: 'pointer' } } : {}
+        }}
         columns={[
           { title: 'Level', dataIndex: 'level', width: 100, render: (level: ActiveAlert['level']) => <AlertLevelTag level={level} /> },
           { title: 'Engine', dataIndex: 'engineId' },
           {
-            title: 'Session',
-            render: (_, alert) => (
+            title: 'Session or component',
+            render: (_, alert) => alert.component != null ? (
+              <Typography.Text style={{ whiteSpace: 'nowrap' }}>
+                {alert.component}<Typography.Text type="secondary"> component</Typography.Text>
+              </Typography.Text>
+            ) : (
               <Typography.Text style={{ whiteSpace: 'nowrap' }}>
                 {alert.group}.{alert.sessionId}
                 {alert.configId !== alert.sessionId && <Typography.Text type="secondary"> on {alert.configId}</Typography.Text>}
+                {!alert.sessionListed && <Typography.Text type="secondary"> stored on {alert.engineId}</Typography.Text>}
               </Typography.Text>
             ),
           },
@@ -86,9 +100,11 @@ export function AlertsPage() {
           },
           {
             width: 80,
-            render: (_, alert) => (
-              <ClearAlertButton sessionRef={{ engineId: alert.engineId, group: alert.group, sessionId: alert.sessionId }} probe={alert.probe} />
-            ),
+            render: (_, alert) => {
+              const sessionRef = sessionRefOf(alert)
+              if (sessionRef) return <ClearAlertButton sessionRef={sessionRef} probe={alert.probe} />
+              return alert.component != null && <ClearComponentAlertButton engineId={alert.engineId} component={alert.component} probe={alert.probe} />
+            },
           },
         ]}
       />

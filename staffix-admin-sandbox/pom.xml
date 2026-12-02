@@ -12,6 +12,19 @@
     <name>Staffix Admin Sandbox</name>
     <description>Staffix engines trading with each other, announced to the console, exporting metrics and logs over OTLP</description>
 
+    <!-- Blank is the engines' default: set them with -D on the exec:exec command line -->
+    <properties>
+        <consoleUrl />
+        <consoleUsername />
+        <consolePassword />
+        <adminApiPort />
+        <otlpUrl />
+        <jdbcUrl />
+        <jdbcUsername />
+        <jdbcPassword />
+        <alertmanagerUrl />
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.lolaf.staffix</groupId>
@@ -21,6 +34,16 @@
         <dependency>
             <groupId>org.lolaf.staffix</groupId>
             <artifactId>staffix-admin-api-http-impl</artifactId>
+            <version>${staffix.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.lolaf.staffix</groupId>
+            <artifactId>staffix-ha-impl</artifactId>
+            <version>${staffix.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.lolaf.staffix</groupId>
+            <artifactId>staffix-ha-primos</artifactId>
             <version>${staffix.version}</version>
         </dependency>
         <dependency>
@@ -175,10 +198,43 @@
                 </configuration>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>classpath-for-ha-sh</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>build-classpath</goal>
+                        </goals>
+                        <configuration>
+                            <includeScope>runtime</includeScope>
+                            <outputFile>${project.build.directory}/classpath.txt</outputFile>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>org.lolaf.staffix.admin.sandbox.SandboxApplication</mainClass>
+                    <executable>${java.home}/bin/java</executable>
+                    <arguments>
+                        <argument>@${maven.multiModuleProjectDirectory}/.mvn/jvm.config</argument>
+                        <argument>-XX:AutoBoxCacheMax=4096</argument>
+                        <argument>-DconsoleUrl=${consoleUrl}</argument>
+                        <argument>-DconsoleUsername=${consoleUsername}</argument>
+                        <argument>-DconsolePassword=${consolePassword}</argument>
+                        <argument>-DadminApiPort=${adminApiPort}</argument>
+                        <argument>-DotlpUrl=${otlpUrl}</argument>
+                        <argument>-DjdbcUrl=${jdbcUrl}</argument>
+                        <argument>-DjdbcUsername=${jdbcUsername}</argument>
+                        <argument>-DjdbcPassword=${jdbcPassword}</argument>
+                        <argument>-DalertmanagerUrl=${alertmanagerUrl}</argument>
+                        <argument>-classpath</argument>
+                        <classpath />
+                        <argument>org.lolaf.staffix.admin.sandbox.SandboxApplication</argument>
+                    </arguments>
                 </configuration>
             </plugin>
         </plugins>

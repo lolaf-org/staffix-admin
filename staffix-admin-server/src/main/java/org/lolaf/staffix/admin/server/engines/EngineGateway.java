@@ -19,16 +19,21 @@ import org.jspecify.annotations.Nullable;
 import org.lolaf.staffix.admin.server.alerts.ActiveAlert;
 import org.lolaf.staffix.admin.server.alerts.SessionProbe;
 import org.lolaf.staffix.admin.server.dictionaries.DictionaryRef;
+import org.lolaf.staffix.admin.server.ha.HaSession;
+import org.lolaf.staffix.admin.server.ha.HaStatus;
+import org.lolaf.staffix.admin.server.ha.SwitchoverOutcome;
 import org.lolaf.staffix.admin.server.sessions.ApplicationSetting;
 import org.lolaf.staffix.admin.server.sessions.ResetMode;
 import org.lolaf.staffix.admin.server.sessions.SessionDetail;
 import org.lolaf.staffix.admin.server.sessions.SessionGroup;
+import org.lolaf.staffix.admin.server.metrics.Meter;
 import org.lolaf.staffix.admin.server.metrics.SessionMeters;
 import org.lolaf.staffix.admin.server.sessions.SessionComponents;
 import org.lolaf.staffix.admin.server.sessions.SessionSettingsStore;
 import tools.jackson.databind.JsonNode;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Operations on a registered engine's sessions. Session operations act on the config the session runs: an
@@ -49,9 +54,10 @@ public interface EngineGateway {
     JsonNode getSessionSettings(SessionRef session);
 
     /**
-     * Replaces the session's settings; a value sent back masked keeps the session's.
+     * Replaces the session's settings; a value sent back masked keeps the session's. A live session keeps running on
+     * its old settings until it next connects, unless {@code restart} restarts it on the new ones now.
      */
-    void updateSessionSettings(SessionRef session, JsonNode settings);
+    void updateSessionSettings(SessionRef session, JsonNode settings, boolean restart);
 
     /**
      * Removes the session from the store holding its settings, which stops it.
@@ -76,6 +82,11 @@ public interface EngineGateway {
      * Every running session's meters, by the name of the config it runs.
      */
     List<SessionMeters> getMeters(String engineId);
+
+    /**
+     * The meters the engine itself publishes, such as its high availability ones; a meter is listed once registered.
+     */
+    List<Meter> getEngineMeters(String engineId);
 
     List<ApplicationSetting> getApplicationSettings(SessionRef session);
 
@@ -128,4 +139,40 @@ public interface EngineGateway {
      *                          condition does
      */
     void clearAlert(SessionRef session, String probe);
+
+    /**
+     * The probes of an engine component, such as {@code ha}, with their live state.
+     */
+    List<SessionProbe> getComponentProbes(String engineId, String component);
+
+    /**
+     * @throws GatewayException a conflict when the probe is not in alert or its evaluator refuses
+     */
+    void clearComponentAlert(String engineId, String component, String probe);
+
+    /**
+     * Empty for an engine without high availability, older ones included.
+     */
+    Optional<HaStatus> getHa(String engineId);
+
+    /**
+     * @throws GatewayException not found for an engine without high availability
+     */
+    List<HaSession> getHaSessions(String engineId);
+
+    /**
+     * @param successor the follower to hand leadership to, by node id; null lets the engine pick the most caught up sync
+     *                  follower
+     * @throws GatewayException a conflict when this node does not lead, rejected for a successor that is no follower
+     */
+    SwitchoverOutcome switchover(String engineId, @Nullable String successor);
+
+    /**
+     * False takes the node out of elections for maintenance.
+     */
+    void setElectable(String engineId, boolean electable);
+
+    void resync(String engineId);
+
+    void resyncSession(SessionRef session);
 }

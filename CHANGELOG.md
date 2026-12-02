@@ -27,12 +27,56 @@ could mean.
 - **Application counters are charted**, as a rate per second, from Prometheus, Elasticsearch and ClickHouse. staffix
   0.9.2 lets an application publish counters; the ClickHouse connector reads them from a new `sumTable` setting,
   `otel_metrics_sum` by default.
+- **Alerts of an engine's own components, such as its high availability, are listed** on the alerts page and counted
+  in the alert bell, named after the component instead of a session.
+- **High availability.** Engines running as a staffix 0.9.2 leader and follower pair show as one card on the Sessions
+  page, with the leader's sessions and a replication line on each. A session a failover would not protect turns purple.
+- **A High availability page**: each pair's nodes, their followers and lag, every session's replication state,
+  including writes pending or lost on a node, and the alerts of a follower's stores. It charts replication per node,
+  across failovers.
+- **High availability actions** for writers, confirmed and audited: switch over, take a node into maintenance, and
+  re-sync one session or all of them.
+- **Session changes on a high availability pair** are made on the leader and reach the follower with staffix 0.9.2. Settings
+  not on the follower yet, or differing, show on the session and on the High availability page, and a follower's settings
+  cannot be edited.
+- **The High availability page shows whether the replication is encrypted**, with its cipher, on each follower line
+  and on the follower's connection to its leader, and lists the message types a session leaves unencrypted. This
+  needs the replication encryption of staffix 0.9.2; an engine without it reads as in clear.
+- **The High availability page handles several followers**: each follower line says whether `SYNC` sends wait for it
+  (sync) or not (a disaster-recovery copy), and how far it is behind another follower; a sync follower that is down is
+  listed as not connected; switchover hands leadership to the most caught up sync follower unless you pick another
+  follower, a disaster-recovery copy included, each one not ready saying why; the sessions table shows a session's
+  quorum and, with several followers, its state on each one; the charts plot every node, not only the first two,
+  follower lag and acknowledgement latency one line per follower,
+  and each follower line says how long it took to catch up; and with the leader down, the card shows where each
+  node stands, to choose which to promote. Picking the switchover's successor needs staffix 0.9.2.
+- **The demo and the sandbox have high availability nodes**, the demo's pair playing a stalled follower, a snapshot,
+  a clean handover and a failover, with a disaster-recovery copy beside them; the sandbox's three nodes elected with a
+  witness, two sync followers and a disaster-recovery copy, the bank's initiators reaching whichever leads.
+- **Settings saved but not yet in use are marked** on the session's box, its status and its settings: a logged-on
+  session whose settings were saved without a restart runs on its previous ones until it next connects.
+
+### Changed
+
+- **Engines must run staffix 0.9.2.** The console follows the admin API of staffix 0.9.2, which renamed the route
+  listing the sessions' meters and the field telling a probe that runs only while its session is logged in; an
+  engine on 0.9.1 no longer shows its application meters.
+- **The sandbox's Alertmanager groups alerts by `source`**, the label staffix 0.9.2 puts the engine's id in (it was
+  `engine`).
+- **The order trace shows each message's ExecID** among its key fields, unless `console.yaml` sets its own.
+- **Saving a logged-on session's settings asks whether to restart it now** or to let it take them when it next
+  connects. Before, the session's own "Restart live session on update" setting decided, restarting it by default. A
+  session that is not logged on takes them at once, without the question.
+- **Removing a session always stops it**: if logged on, it is logged out and disconnected. The "Disconnect on remove"
+  and "Restart live session on update" settings are gone, as in staffix 0.9.2.
 
 ### Fixed
 
 - **An engine whose application publishes a counter no longer loses all its metrics in the console.** The console
   failed to read the engine's meters as soon as one was a counter; it now charts counters, and leaves out a kind
   of meter it does not know instead of failing.
+- **A custom date range no longer resets while you pick it.** On metrics, logs and the other pages with a Custom
+  period, a range being chosen was thrown away every few seconds, each time the page refreshed its data.
 
 ## [0.9.0] - 2026-10-15
 
