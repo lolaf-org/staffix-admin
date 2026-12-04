@@ -8,6 +8,8 @@
 A web admin console for [staffix](https://github.com/lolaf-org/staffix) FIX engines: see every session of every
 engine at a glance, control and configure them, and read their metrics and FIX logs, from one place.
 
+![The sessions page: every session of every engine, coloured by status](docs/images/sessions-overview.png)
+
 ## Main facts
 
 - **One console, many engines.** Engines announce themselves through staffix's HTTP admin API connector; nothing to
@@ -82,6 +84,7 @@ Also published at [staffix-admin.lolaf.org](https://staffix-admin.lolaf.org/).
 | Guide | |
 |---|---|
 | [Installation](docs/installation.md) | Distribution, users, Docker image, connecting engines |
+| [Screenshots](docs/screenshots.md) | The console's main views |
 | [Configuration](docs/configuration.md) | Every setting and its default |
 | [Connectors](docs/connectors.md) | Metrics and logs backends, `console.yaml`, credentials |
 | [Backends](docs/backends.md) | Prometheus, Loki, Elasticsearch, ClickHouse and OpenTelemetry collector setup |

@@ -1,5 +1,7 @@
 # Sessions
 
+![Sessions page: engines and groups with one box per session, coloured by status](images/sessions-overview.png)
+
 ## Overview
 
 The Sessions page shows every announced engine, its groups and one box per FIX session, coloured by the status the

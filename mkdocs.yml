@@ -55,6 +55,7 @@ nav:
   - Getting started:
       - Overview: index.md
       - installation.md
+      - Screenshots: screenshots.md
   - Using the console:
       - sessions.md
       - high-availability.md

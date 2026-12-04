@@ -17,6 +17,8 @@ so after a console restart such a node is not placed until it answers again.
 
 ## High availability page
 
+![High availability page: leader and followers of a group, and its sessions' replication state](images/high-availability.png)
+
 The High availability tab has one card per group, also reached from the group's name on the Sessions page. Each node
 shows its role, node id, epoch, whether its leadership can be proven, when it took its role and whether it can lead.
 

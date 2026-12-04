@@ -5,6 +5,8 @@ engine: every message in and out, and session events, as staffix's OTLP messages
 
 ## Logs
 
+![A session's Logs tab: FIX messages in and out, newest first](images/logs.png)
+
 The Logs page searches an engine, one of its groups or one session; a session's Logs tab searches that session. Lines
 are filtered by text, message type and direction (in, out, event), over a [period](metrics.md#period-and-rate-window)
 of up to 7 days, live, or a custom range, newest first and up to a line limit (50 to 500).
@@ -16,6 +18,8 @@ of up to 7 days, live, or a custom range, newest first and up to a line limit (5
   session, type and message.
 
 ## Order trace
+
+![Trace page: the orders and execution reports carrying one ClOrdID and its OrderID](images/order-trace.png)
 
 The Trace page follows an id (ClOrdID, OrderID, ExecID, QuoteReqID...) across the sessions of every engine, or of one:
 every logged message with a field equal to it, whatever the tag, oldest first. From the messages found it follows the linked

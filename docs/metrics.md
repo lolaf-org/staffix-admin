@@ -1,5 +1,7 @@
 # Metrics
 
+![Metrics page: incoming and outgoing message rates by message type over the last hour](images/metrics.png)
+
 The Metrics page charts an engine, one of its groups or one session; a session's Metrics tab charts that session.
 Metrics come from the backend of each session's monitoring plugin (see [Connectors](connectors.md)), never from the
 engine.

@@ -6,6 +6,7 @@ command. Then come back here.
 | Guide | What it answers |
 |-------|-----------------|
 | [Installation](installation.md) | How do I install the console, create its users, run it in Docker, and get my engines to show up? |
+| [Screenshots](screenshots.md) | What do the console's main views look like? |
 | [Configuration](configuration.md) | Which settings does the console take, and what are their defaults? |
 | [Connectors](connectors.md) | How does the console find each session's metrics and logs, and where do I keep the backends' credentials? |
 | [Backends](backends.md) | What do Prometheus, Loki, Elasticsearch, ClickHouse and the OpenTelemetry collector need so the console can read what staffix exports? |
