@@ -3,6 +3,7 @@
 [![build](https://github.com/lolaf-org/staffix-admin/actions/workflows/build.yml/badge.svg)](https://github.com/lolaf-org/staffix-admin/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/org.lolaf.staffix.admin/staffix-admin-connector-spi)](https://central.sonatype.com/artifact/org.lolaf.staffix.admin/staffix-admin-connector-spi)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE.txt)
+[![Documentation](https://img.shields.io/badge/docs-staffix--admin.lolaf.org-blue.svg)](https://staffix-admin.lolaf.org/)
 
 A web admin console for [staffix](https://github.com/lolaf-org/staffix) FIX engines: see every session of every
 engine at a glance, control and configure them, and read their metrics and FIX logs, from one place.
@@ -75,6 +76,8 @@ Open http://localhost:8080 and log in as `reader` or `writer` (password = name).
 or ClickHouse, see the [sandbox](staffix-admin-sandbox/README.md).
 
 ## Documentation
+
+Also published at [staffix-admin.lolaf.org](https://staffix-admin.lolaf.org/).
 
 | Guide | |
 |---|---|
