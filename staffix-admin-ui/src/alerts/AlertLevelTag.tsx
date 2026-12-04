@@ -19,7 +19,7 @@ import { ALERT_LEVEL_LABELS, alertLevelColor, type AlertLevel } from './levels'
 export function AlertLevelTag({ level }: { level: AlertLevel }) {
   const { token } = theme.useToken()
   return (
-    <Tag color={alertLevelColor(level, token)} style={{ color: '#fff', fontWeight: 600 }}>
+    <Tag variant="solid" color={alertLevelColor(level, token)} style={{ fontWeight: 600 }}>
       {ALERT_LEVEL_LABELS[level]}
     </Tag>
   )
