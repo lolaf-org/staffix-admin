@@ -6,7 +6,7 @@ The console needs Java 21 or later. Download the archive of a release from the
 [releases page](https://github.com/lolaf-org/staffix-admin/releases) and unpack it:
 
 ```shell
-VERSION=0.9.0
+VERSION=${staffix-admin.version}
 curl -LO https://github.com/lolaf-org/staffix-admin/releases/download/v$VERSION/staffix-admin-$VERSION.tar.gz
 tar xzf staffix-admin-$VERSION.tar.gz
 cd staffix-admin
@@ -51,7 +51,7 @@ docker run -p 8080:8080 \
     -v /etc/staffix-admin:/opt/staffix-admin/config:ro \
     -v staffix-admin-data:/data \
     -e STAFFIX_ADMIN_SECRETS_MASTERKEY=... \
-    ghcr.io/lolaf-org/staffix-admin:0.9.0
+    ghcr.io/lolaf-org/staffix-admin:${staffix-admin.version}
 ```
 
 - The image's `config/` is the distribution's, with the same `admin` and `engine` users. Mount your own in its
@@ -66,7 +66,7 @@ docker run -p 8080:8080 \
 To hash a password for your users file, use the image itself:
 
 ```shell
-docker run --rm --entrypoint java ghcr.io/lolaf-org/staffix-admin:0.9.0 \
+docker run --rm --entrypoint java ghcr.io/lolaf-org/staffix-admin:${staffix-admin.version} \
     -Dloader.main=org.lolaf.staffix.admin.server.security.jaas.PasswordHasher -jar staffix-admin.jar 'secret'
 ```
 

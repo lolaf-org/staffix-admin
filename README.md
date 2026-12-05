@@ -49,14 +49,15 @@ engine at a glance, control and configure them, and read their metrics and FIX l
 Run a release with Docker, then open http://localhost:8080 and log in as `admin` (password `admin`):
 
 ```shell
-docker run -p 8080:8080 -v staffix-admin-data:/data ghcr.io/lolaf-org/staffix-admin:0.9.0
+docker run -p 8080:8080 -v staffix-admin-data:/data ghcr.io/lolaf-org/staffix-admin:latest
 ```
 
 Or, with Java 21, from the archive of the [latest release](https://github.com/lolaf-org/staffix-admin/releases/latest):
 
 ```shell
-curl -LO https://github.com/lolaf-org/staffix-admin/releases/download/v0.9.0/staffix-admin-0.9.0.tar.gz
-tar xzf staffix-admin-0.9.0.tar.gz
+VERSION=0.9.1
+curl -LO https://github.com/lolaf-org/staffix-admin/releases/download/v$VERSION/staffix-admin-$VERSION.tar.gz
+tar xzf staffix-admin-$VERSION.tar.gz
 staffix-admin/bin/staffix-admin.sh
 ```
 

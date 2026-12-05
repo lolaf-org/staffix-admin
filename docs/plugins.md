@@ -26,7 +26,7 @@ Add your plugins by building on the image rather than mounting over `plugins/`, 
 audit log the console needs:
 
 ```dockerfile
-FROM ghcr.io/lolaf-org/staffix-admin:0.9.0
+FROM ghcr.io/lolaf-org/staffix-admin:${staffix-admin.version}
 COPY my-plugin.jar plugins/
 ```
 
