@@ -39,7 +39,8 @@ The session's identity, desired state and sequence numbers, and its controls (wr
 - **Sequence reset**: in session (Logon with ResetSeqNumFlag=Y over the live connection), logout then logon with reset
   (initiators only), or local only, which breaks the session unless the peer does the same.
 - **Configs** of an initiator with backups: switch to another target; the selected one is logged out first.
-- **Remove session**, for an acceptor session kept in a session settings store.
+- **Remove session**, for an acceptor session kept in a session settings store. It stops the session: if logged on,
+  it is logged out and disconnected.
 
 ### Availability
 
@@ -60,8 +61,10 @@ status for a while longer: see [Backends](backends.md).
 
 The session's settings as the engine stores them, in a form built from the engine's own session settings schema:
 each field's tooltip gives its name as files and the API write it and what it does, and an unset field shows the
-default the engine applies. Writers edit and save them; the engine restarts the session on them unless its "Restart
-live session on update" is off.
+default the engine applies. Writers edit and save them. A session that is not logged on takes them at once; for a
+logged-on one, the console asks whether to restart it now (it is logged out and disconnected, then reconnects) or to let
+it take them when it next connects. Until then the session's box, its status and this tab say it runs on its previous
+settings. Changing a session's id always restarts it.
 
 - The factory, application, store, logger and plugins are picked from what the engine has; a value it does not know
   is shown and flagged, and the engine refuses it at save.

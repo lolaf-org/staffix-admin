@@ -35,8 +35,10 @@ engine at a glance, control and configure them, and read their metrics and FIX l
 - **Availability**: a session's status over time and its availability within session time.
 - **High availability**: a pair of nodes as one card, each session's replication state, followers and their lag,
   replication charts, switchover, maintenance and re-sync.
-- **Metrics**: message rates and latencies, round-trip time, clock offset, and the application's own timers and
-  gauges.
+- **Alerts**: the alerts each engine raises, on the sessions, in a session's panel and on an alerts page, with their
+  runbook.
+- **Metrics**: message rates and latencies, round-trip time, clock offset, and the application's own timers, gauges
+  and counters.
 - **Logs**: search FIX messages by text, type and direction, decode them with the session's dictionary, export them
   as CSV.
 - **Order trace**: follow an order by any of its ids across sessions and engines, from request to fill and drop copy.

@@ -33,7 +33,7 @@ connector of a kind no bundled plugin provides, such as one of your own, is acce
 |---|---|---|
 | `staffix.admin.security.jaas-config` | | The JAAS login configuration; unset uses the JVM's (`-Djava.security.auth.login.config`) |
 | `staffix.admin.security.login-context-name` | `staffix-admin` | The login context of that configuration |
-| `staffix.admin.security.role-mappings` | | Roles granted to JAAS principals by name, e.g. an LDAP group: `fix-ops: [WRITER]` |
+| `staffix.admin.security.role-mappings` | | Roles granted to JAAS principals by name, e.g. a group: `fix-ops: [WRITER]`; see [Logins and roles](security.md#logins-and-roles) for names such as a DN |
 
 See [Security](security.md) for the roles and TLS.
 
@@ -42,7 +42,7 @@ See [Security](security.md) for the roles and TLS.
 | Setting | Default | |
 |---|---|---|
 | `staffix.admin.secrets.master-key` | | Base64 encoded 32 bytes encrypting the credentials typed in the console; usually the `STAFFIX_ADMIN_SECRETS_MASTERKEY` environment variable |
-| `staffix.admin.secrets.master-key-file` | | A file holding the master key, such as a mounted secret |
+| `staffix.admin.secrets.master-key-file` | | A file holding the master key, such as a mounted secret; the console refuses to start when both are set |
 | `staffix.admin.secrets.previous-master-keys` | | Keys replaced by the current one: they still decrypt, and the next save re-encrypts under the current key |
 
 See [Credentials](connectors.md#credentials).

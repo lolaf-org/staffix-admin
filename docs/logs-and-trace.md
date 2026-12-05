@@ -32,8 +32,10 @@ with `|`.
 
 ### Trace settings
 
-The linking tags and the fields shown for each message are those above unless `console.yaml` sets them; a list left
-out keeps the defaults, an empty one means none. They are edited in the file only, and apply without a restart:
+By default the trace follows the linking ids above, and shows for each message its ClOrdID, OrigClOrdID, OrderID,
+ExecID, QuoteReqID, QuoteID, ExecType, OrdStatus, Side, Symbol, OrderQty, Price, LastQty and LastPx. `console.yaml`
+can set its own lists; a list left out keeps the default, an empty one means none. They are edited in the file only,
+and apply without a restart:
 
 ```yaml
 trace:

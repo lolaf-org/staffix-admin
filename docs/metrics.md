@@ -13,10 +13,11 @@ The page offers the meters the scope's running sessions publish, as their engine
 
 - staffix's own: message rates in and out, message read, write, decoding and encoding latencies, round-trip time and
   clock offset (both need staffix's RTT measurement enabled);
-- the timers and gauges the session's application created through `FixSessionsMonitoringContext`, split by their own
-  tags. An application's meter shows once the application asked for it in that session.
+- the timers, gauges and counters the session's application created through `FixSessionsMonitoringContext`, split by
+  their own tags. An application's meter shows once the application asked for it in that session.
 
-A timer reads as a quantile (when it publishes its percentile histogram), a mean or a rate; a gauge as its value. The
+A timer reads as a quantile (when it publishes its percentile histogram), a mean or a rate; a gauge as its value; a
+counter as its rate per second. The
 logon status gauge is not charted: the session's [availability](sessions.md#availability) shows it.
 
 ## Period and rate window
