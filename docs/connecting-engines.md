@@ -37,8 +37,9 @@ Without Spring Boot, use `staffix-admin-api-http-impl` and `HttpAdminApiSettings
 which also lists the other settings.
 
 The engine announces its URL and a token every 30 seconds, and the console then calls it there: the console must
-reach the engine on the admin API's port. Behind a proxy or a NAT, set the announcement's `advertisedUrl`. To use
-HTTPS both ways, see [TLS](security.md#tls).
+reach the engine on the admin API's port. Behind a proxy or a NAT, set
+`staffix.admin-api-http.announce-advertised-url` to the URL the console reaches it at. To use HTTPS both ways, see
+[TLS](security.md#tls).
 
 The engine appears on the Sessions page within one announcement. If it does not, the engine logs each failed
 announcement before retrying, and the console logs a warning when it refuses one from an `ENGINE` user.
@@ -60,8 +61,9 @@ staffix.messages-loggers-otlp.instances.fix-logs.otlp-endpoint-url=http://otel-c
 ```
 
 The monitoring exports every 10 seconds by default (its `step`), which sets the finest rate a chart can show: see
-[Rate windows](backends.md#rate-windows). Round-trip time and clock offset need RTT measurement on the session and
-the monitoring settings' `rttLatencyEnabled` and `clockOffsetEnabled`, which only the Java settings offer.
+[Rate windows](backends.md#rate-windows). Round-trip time and clock offset need round-trip time (RTT) measurement on
+the session and the monitoring settings' `rttLatencyEnabled` and `clockOffsetEnabled`, which only the Java settings
+offer.
 
 Without Spring Boot, and for every setting, see staffix's [Monitoring](https://staffix.lolaf.org/monitoring/#metrics)
 and [Stores and loggers](https://staffix.lolaf.org/stores-and-loggers/#message-loggers). A session logging through

@@ -12,8 +12,8 @@ engine at a glance, control and configure them, and read their metrics and FIX l
 
 ## Main facts
 
-- **One console, many engines.** Engines announce themselves through staffix's HTTP admin API connector; nothing to
-  register by hand. The console calls each engine with the token it announced.
+- **One console, many engines.** Engines announce themselves through staffix's HTTP admin API: nothing to register
+  by hand. The console calls each engine with the token it announced.
 - **The browser only talks to the console.** Engine URLs and tokens never reach it.
 - **Telemetry from your backends, not from the engines.** Metrics come from Prometheus, Elasticsearch or ClickHouse,
   FIX logs from Loki, Elasticsearch or ClickHouse, as staffix exports them through OpenTelemetry. Searching days of
@@ -35,7 +35,7 @@ engine at a glance, control and configure them, and read their metrics and FIX l
 - **Availability**: a session's status over time and its availability within session time.
 - **High availability**: a pair of nodes as one card, each session's replication state, followers and their lag,
   replication charts, switchover, maintenance and re-sync.
-- **Alerts**: the alerts each engine raises, on the sessions, in a session's panel and on an alerts page, with their
+- **Alerts**: what each engine raises, shown on the sessions, in a session's panel and on an alerts page, with its
   runbook.
 - **Metrics**: message rates and latencies, round-trip time, clock offset, and the application's own timers, gauges
   and counters.
@@ -60,8 +60,9 @@ tar xzf staffix-admin-0.9.0.tar.gz
 staffix-admin/bin/staffix-admin.sh
 ```
 
-Change the `admin` and `engine` passwords before anyone else can reach it, then connect your engines: see
-[Connecting engines](docs/connecting-engines.md). Before running it in production, see
+Change the `admin` and `engine` passwords before anyone else can reach it (see
+[Installation](docs/installation.md#the-distribution)), then
+[connect your engines](docs/connecting-engines.md). Before running it in production, see
 [Running in production](docs/production.md).
 
 ### Demo
@@ -76,7 +77,7 @@ cd staffix-admin-demo
 docker compose up
 ```
 
-Open http://localhost:8080 and log in as `reader` or `writer` (password = name). Without Docker, see the
+Open http://localhost:8080 and log in as `reader` or `writer`, whose password is their name. Without Docker, see the
 [demo's README](staffix-admin-demo/README.md). To try the console with real engines, Prometheus, Loki, Elasticsearch
 or ClickHouse, see the [sandbox](staffix-admin-sandbox/README.md).
 
@@ -96,7 +97,7 @@ Also published at [staffix-admin.lolaf.org](https://staffix-admin.lolaf.org/).
 | [Sessions](docs/sessions.md) | Statuses, control, settings, sending, availability |
 | [Alerts](docs/alerts.md) | Alerts page, bells, a session's probes, clearing |
 | [High availability](docs/high-availability.md) | Pairs, replication state, switchover, maintenance, re-sync |
-| [Metrics](docs/metrics.md) | Meters, statistics, rate windows |
+| [Metrics](docs/metrics.md) | Meters, periods, rate windows, replication charts |
 | [Logs and trace](docs/logs-and-trace.md) | Log search, decoding, CSV, order trace |
 | [Security](docs/security.md) | Logins, roles, engine announcements, audit, TLS |
 | [Plugins](docs/plugins.md) | Adding backends, secret schemes, audit sinks, stores |

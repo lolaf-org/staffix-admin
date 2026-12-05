@@ -8,7 +8,7 @@ back up, and upgrades.
 - **Passwords.** The distribution's users, `admin` and `engine`, have their name as password: change both, or replace
   the users file with your own JAAS module. See [Installation](installation.md#the-distribution) and
   [Security](security.md#logins-and-roles).
-- **The `ENGINE` password** lets anyone announce an engine: keep it as secret as an operator's. See
+- **The `ENGINE` password** lets whoever holds it announce an engine: keep it as secret as an operator's. See
   [Engine announcements](security.md#engine-announcements).
 - **A master key**, if writers type credentials in the Connectors tab. Give it through the environment or a mounted
   file, not in `config/`, and back it up apart from `data/`: without it, those credentials must be typed again. See
