@@ -5,7 +5,8 @@ command. Then come back here.
 
 | Guide | What it answers |
 |-------|-----------------|
-| [Installation](installation.md) | How do I install the console, create its users, run it in Docker, and get my engines to show up? |
+| [Installation](installation.md) | How do I install the console, create its users and run it in Docker? |
+| [Connecting engines](connecting-engines.md) | How do I get an engine's sessions, metrics and FIX logs into the console? |
 | [Screenshots](screenshots.md) | What do the console's main views look like? |
 | [Configuration](configuration.md) | Which settings does the console take, and what are their defaults? |
 | [Connectors](connectors.md) | How does the console find each session's metrics and logs, and where do I keep the backends' credentials? |

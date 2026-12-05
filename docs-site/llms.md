@@ -15,7 +15,8 @@ exports them through OpenTelemetry. The browser only talks to the console, never
 ## Docs
 
 - [Overview](index.md): what the console does, and how to run a release or the demo
-- [Installation](installation.md): How do I install the console, create its users, run it in Docker, and get my engines to show up?
+- [Installation](installation.md): How do I install the console, create its users and run it in Docker?
+- [Connecting engines](connecting-engines.md): How do I get an engine's sessions, metrics and FIX logs into the console?
 - [Screenshots](screenshots.md): What do the console's main views look like?
 - [Sessions](sessions.md): What do the colours mean, and how do I log a session on, reset its numbers, edit its settings, send messages or see its availability?
 - [Alerts](alerts.md): Where do alerts show, what do their levels and states mean, and when can I clear one?

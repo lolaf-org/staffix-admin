@@ -55,6 +55,7 @@ nav:
   - Getting started:
       - Overview: index.md
       - installation.md
+      - connecting-engines.md
       - Screenshots: screenshots.md
   - Using the console:
       - sessions.md
@@ -69,4 +70,4 @@ nav:
       - security.md
       - plugins.md
   - Development: development.md
-  - staffix documentation: https://staffix.lolaf.org/
+  - Staffix documentation: https://staffix.lolaf.org/

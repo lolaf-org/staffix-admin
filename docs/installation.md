@@ -34,14 +34,8 @@ directory instead of the users file, see [Security](security.md). The connectors
 
 ## Connecting engines
 
-Engines appear once they announce themselves. Add staffix's HTTP admin API connector to each engine
-(`staffix-admin-api-http-impl`, see staffix's
-[runtime administration guide](https://github.com/lolaf-org/staffix/blob/main/docs/runtime-administration.md)), with
-its `announcement` URL pointing at the console and the credentials of a console user with the `ENGINE` role. The
-console then calls each engine with the token it announced.
-
-To see metrics and logs, point the engines' OpenTelemetry exports at a backend and declare it to the console as a
-[connector](connectors.md).
+Engines appear once they announce themselves through staffix's HTTP admin API, and their metrics and logs once
+they export them to a backend the console reads: see [Connecting engines](connecting-engines.md).
 
 ## Docker image
 
