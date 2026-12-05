@@ -22,11 +22,15 @@ is left out, since its index repeats the nav, and a link to it leads to the home
 llms.txt (llmstxt.org) from docs-site/llms.md, whose list must name every page of the nav, and llms-full.txt, every
 page in nav order with absolute links, so an agent gets the whole documentation in one fetch.
 
+A page writes ${staffix-admin.version} where a snippet needs the version to install: the staged copy puts the latest
+release's there, from its git tag, so the site built from main between two releases still shows one that exists.
+
 Usage: python3 docs-site/stage.py [staging directory, default target/docs-site], then zensical build there.
 """
 import posixpath
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -38,6 +42,7 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 SITE_URL = re.compile(r"^site_url: *(\S+)$", re.MULTILINE)
 NAV_PAGE = re.compile(r"^ *- +(?:[^:\n]+: +)?(\S+\.md)$", re.MULTILINE)
+VERSION_PLACEHOLDER = "${staffix-admin.version}"
 SITE_PAGE_BY_REPO_PATH = {"README.md": "index.md", "docs/README.md": "index.md"}
 REPO_PATH_BY_SITE_PAGE = {"index.md": "README.md"}
 
@@ -49,12 +54,13 @@ def stage(staging):
         shutil.rmtree(staging)
     shutil.copytree(ROOT / "docs", staging / "docs", ignore=shutil.ignore_patterns("README.md"))
     shutil.copy2(ROOT / "mkdocs.yml", staging)
+    version = release_version()
 
     absolute_markdown_by_page = {}
     for site_path in site_pages():
         repo_path = REPO_PATH_BY_SITE_PAGE.get(site_path, "docs/" + site_path)
-        markdown = rewrite_links((ROOT / repo_path).read_text(encoding="utf-8"),
-                                 lambda match: "](" + site_target(match.group(1), site_path, repo_path))
+        source = (ROOT / repo_path).read_text(encoding="utf-8").replace(VERSION_PLACEHOLDER, version)
+        markdown = rewrite_links(source, lambda match: "](" + site_target(match.group(1), site_path, repo_path))
         (staging / "docs" / site_path).write_text(markdown, encoding="utf-8")
         absolute_markdown_by_page[site_path] = rewrite_links(
             markdown, lambda match: "](" + absolute_url(match.group(1), site_path, site_url))
@@ -63,6 +69,14 @@ def stage(staging):
             for page in nav_pages(config)]
     (staging / "docs" / "llms-full.txt").write_text("\n\n---\n\n".join(full), encoding="utf-8")
     (staging / "docs" / "llms.txt").write_text(llms_txt(site_url, nav_pages(config)), encoding="utf-8")
+
+
+def release_version():
+    described = subprocess.run(["git", "describe", "--tags", "--abbrev=0", "--match", "v*"], cwd=ROOT,
+                               capture_output=True, text=True)
+    if described.returncode != 0:
+        sys.exit(f"no release tag to take the version from: {described.stderr.strip()}")
+    return described.stdout.strip().removeprefix("v")
 
 
 def site_pages():

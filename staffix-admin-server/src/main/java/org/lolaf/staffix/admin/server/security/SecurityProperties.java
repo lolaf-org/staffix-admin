@@ -37,7 +37,8 @@ public class SecurityProperties {
      */
     String loginContextName;
     /**
-     * Roles granted to JAAS principals by name, e.g. an LDAP group: {@code cn=fix-ops: [WRITER]}. Principals of
+     * Roles granted to JAAS principals by name, e.g. a group: {@code fix-ops: [WRITER]}; a name such as a DN goes in
+     * brackets, {@code "[cn=fix-ops,dc=example]": [WRITER]}, or Spring drops its other characters. Principals of
      * {@link org.lolaf.staffix.admin.server.security.jaas.RolePrincipal} need no mapping.
      */
     Map<String, List<AdminRole>> roleMappings;

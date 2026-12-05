@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
+          # stage.py takes the release version from the latest tag reachable from the ref
+          fetch-depth: 0
 
       - uses: actions/setup-python@v7
         with:

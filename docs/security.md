@@ -4,8 +4,8 @@
 
 Operators log in against JAAS. Point `staffix.admin.security.jaas-config` at a JAAS configuration whose login
 context is `staffix-admin` (or use the JVM's `-Djava.security.auth.login.config`). The distribution's
-`config/jaas.conf` reads `config/users.properties`; replace that module with your own (LDAP...) to log in against
-your directory.
+`config/jaas.conf` reads `config/users.properties`. To log in against your directory, replace that module with your
+own, such as an LDAP one.
 
 | Role | |
 |---|---|
@@ -13,7 +13,14 @@ your directory.
 | `WRITER` | Also changes: session control, settings, sending messages, connectors (implies `READER`) |
 | `ENGINE` | Only announces engines; cannot open the UI |
 
-Map your JAAS principals to roles with `staffix.admin.security.role-mappings`:
+Besides the login itself, the console serves without a login only its UI's files, the
+[health endpoint](production.md#health-checks) and the API description at `/v3/api-docs`, which lists the routes and
+their fields but no data.
+
+Map your JAAS principals to roles with `staffix.admin.security.role-mappings`, by the principal's name. Which
+principals a login module gives, and how it names them, depends on the module: a group may be `fix-ops` or a full DN
+such as `cn=fix-ops,ou=groups,dc=example,dc=org`. Spring Boot drops any character of a key other than letters, digits,
+`-` and `.` unless the key is in brackets, so quote such a name as `"[...]"`:
 
 ```yaml
 staffix:
@@ -22,17 +29,17 @@ staffix:
       jaas-config: file:/etc/staffix-admin/jaas.conf
       role-mappings:
         fix-ops: [WRITER]
-        fix-support: [READER]
+        "[cn=fix-support,ou=groups,dc=example,dc=org]": [READER]
 ```
 
 ## Engine announcements
 
-Engines announce themselves with an `ENGINE` user's credentials and a bearer token the console then calls them with.
-An engine already registered that announces another URL or token is accepted only if it answers there with that
-token and, when its URL changed, no longer answers at the old one: so an `ENGINE` user cannot point a live engine's
-operations at another server, while an engine restarted with a new token, or moved, is taken at once. An engine id
-never seen, or one whose engine is down, is accepted as announced: keep the `ENGINE` password as secret as an
-operator's.
+Engines announce themselves with an `ENGINE` user's credentials and a bearer token, which the console then calls them
+with. An engine already registered may announce another URL or token. The console accepts it only if the engine
+answers there with that token and, when its URL changed, no longer answers at the old one. So an `ENGINE` user cannot
+point a live engine's operations at another server, while an engine restarted with a new token, or moved, is taken at
+once. An engine id never seen, or one whose engine is down, is accepted as announced: keep the `ENGINE` password as
+secret as an operator's.
 
 The browser only ever talks to the console: engine URLs and tokens never reach it.
 
@@ -49,8 +56,8 @@ logging. To keep it elsewhere (a database, a SIEM), [write a sink](plugins.md#wr
 Two links carry credentials: browsers and engines to the console (logins, session cookies, engine announcements
 with their tokens), and the console to the engines (each engine's bearer token, on every call).
 
-The console serves HTTPS with a Spring Boot SSL bundle; behind a TLS-terminating proxy instead, let it trust the
-proxy's forwarded headers so it knows requests came in over HTTPS and marks its session cookie secure:
+The console serves HTTPS with a Spring Boot SSL bundle. Behind a proxy that terminates TLS, let it trust the proxy's
+forwarded headers instead, so it knows requests came in over HTTPS and marks its session cookie secure:
 
 ```yaml
 spring:
@@ -76,12 +83,12 @@ staffix:
     require-engine-tls: true
 ```
 
-- `staffix.admin.engine-ssl-bundle`: the bundle whose truststore the console trusts engines' HTTPS certificates with;
-  unset uses the JVM's default truststore.
-- `staffix.admin.require-engine-tls`: refuses an engine announcing a plain `http` URL (400, logged). Off by default
-  so the demo and a local setup work without certificates; turn it on in production.
+`staffix.admin.engine-ssl-bundle` and `staffix.admin.require-engine-tls` are described in
+[Configuration](configuration.md#console). An engine refused for a plain `http` URL is answered 400 and logged.
+`require-engine-tls` is off by default only so the demo and a local setup work without certificates.
 
-On the engine side, staffix's HTTP admin connector serves HTTPS with `sslContext` (Spring Boot
-`staffix.admin-api-http.ssl-bundle`) and trusts an HTTPS console with its announcement's `sslContext`
-(`staffix.admin-api-http.announce-ssl-bundle`), the JVM's default truststore otherwise. Client certificates are not
-supported yet.
+On the engine side, staffix's
+[HTTP admin connector](https://staffix.lolaf.org/runtime-administration/#http-for-the-staffix-admin-console) serves
+HTTPS with `sslContext` (Spring Boot `staffix.admin-api-http.ssl-bundle`). It trusts an HTTPS console with its
+announcement's `sslContext` (`staffix.admin-api-http.announce-ssl-bundle`), else with the JVM's default truststore.
+Client certificates are not supported yet.

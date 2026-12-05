@@ -18,8 +18,8 @@
 
 ## Building
 
-`./mvnw install` builds everything. The build downloads its own Node into `staffix-admin-ui/node/`;
-no system Node is needed.
+`./mvnw install` builds everything. The build downloads its own Node into `staffix-admin-ui/node/`, so no system Node
+is needed.
 
 The distribution lands in `staffix-admin-dist/target/`: `staffix-admin-<version>.tar.gz`, and unpacked under
 `staffix-admin/staffix-admin/`. `run-admin.sh` starts it from the repository root, so `data/` stays there. The image
@@ -40,15 +40,21 @@ TypeScript types are generated from that spec, so changing a DTO breaks the UI c
 matches. A DTO field is required unless annotated JSpecify `@Nullable`.
 
 The spec is never written by hand nor committed: the Maven build starts the server briefly and saves it to
-`staffix-admin-server/target/openapi/admin-api.json`; a running server serves it at `/v3/api-docs`.
+`staffix-admin-server/target/openapi/admin-api.json`. A running server serves it at `/v3/api-docs`.
 
 ## UI development with hot reload
 
-1. Run `DevelopmentApplication` (in the server's test sources, so on the test class path holding the plugins and the
-   development users) from the IDE in the repository root, port 8080, after
-   `[ -f data/console.yaml ] || { mkdir -p data && cp staffix-admin-demo/staffix-admin-dist-demo/src/data/console.yaml data/; }`;
-   and the simulator (`./mvnw exec:java -pl :staffix-admin-simulator`) for engines.
-2. Start the UI dev server, which first regenerates the TypeScript types from the running backend:
+1. Once, copy the demo's connectors into the repository root's data directory:
+
+   ```shell
+   mkdir -p data
+   cp -n staffix-admin-demo/staffix-admin-dist-demo/src/data/console.yaml data/
+   ```
+
+2. Run `DevelopmentApplication` from the IDE, in the repository root. It serves port 8080. It lives in the server's
+   test sources, whose class path holds the plugins and the development users.
+3. Start the simulator, for engines to show: `./mvnw exec:java -pl :staffix-admin-simulator`.
+4. Start the UI dev server, which first regenerates the TypeScript types from the running backend:
 
    ```shell
    cd staffix-admin-ui

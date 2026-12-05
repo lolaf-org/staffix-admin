@@ -14,15 +14,15 @@ engine reports:
 | Orange | Logged out by an operator (inside or outside session time) |
 | Red | Logged out within session time: the one worth an alert |
 
-The counts per status filter the page, as do a search on group, session, instance or comp id, and an engine picker;
-the URL keeps the filters, to share them. A session box opens the session's panel; an engine silent for longer than
-`staffix.admin.engine-heartbeat-timeout` shows unreachable.
+The counts per status filter the page, as do a search on group, session, instance or comp id, and an engine picker.
+The URL keeps the filters, so you can share them. A session box opens the session's panel. An engine silent for
+longer than `staffix.admin.engine-heartbeat-timeout` shows unreachable.
 
 ### High availability pairs
 
 A [high availability](high-availability.md) pair with a name is one card, headed by its name and its nodes' roles,
 showing the leader's sessions. Without a leader it shows what a node last knew, with a warning. The engine picker shows
-the whole pair when either node is picked, and "Acceptor session" adds to the leader.
+the whole pair when either node is picked, and **Acceptor session** adds the session to the leader.
 
 Each session box has a `Replication:` line. A session logged in whose follower would not protect it (refused, catching
 up, follower down, writes pending or lost) turns purple, and the card's header counts them; a session that is down
@@ -39,7 +39,8 @@ The session's identity, desired state and sequence numbers, and its controls (wr
 - **Sequence reset**: in session (Logon with ResetSeqNumFlag=Y over the live connection), logout then logon with reset
   (initiators only), or local only, which breaks the session unless the peer does the same.
 - **Configs** of an initiator with backups: switch to another target; the selected one is logged out first.
-- **Remove session**, for an acceptor session kept in a session settings store.
+- **Remove session**, for an acceptor session kept in a session settings store. It stops the session: if logged on,
+  it is logged out and disconnected.
 
 ### Availability
 
@@ -58,18 +59,22 @@ status for a while longer: see [Backends](backends.md).
 
 ## Settings tab
 
-The session's settings as the engine stores them, in a form built from the engine's own session settings schema:
-each field's tooltip gives its name as files and the API write it and what it does, and an unset field shows the
-default the engine applies. Writers edit and save them; the engine restarts the session on them unless its "Restart
-live session on update" is off.
+The session's settings as the engine stores them, in a form built from the engine's own session settings schema.
+Each field's tooltip says what it does and gives its name in session files and the API. An unset field shows the
+default the engine applies.
 
-- The factory, application, store, logger and plugins are picked from what the engine has; a value it does not know
+Writers edit and save them. A session that is not logged on takes them at once. For a logged-on one, the console asks
+whether to restart it now (it is logged out and disconnected, then reconnects) or to let it take them when it next
+connects. Until then the session's box, its status and this tab say it runs on its previous settings. Changing a
+session's id always restarts it.
+
+- The factory, application, store, logger and plugins are picked from what the engine has. A value it does not know
   is shown and flagged, and the engine refuses it at save.
-- Application settings the session's application declares are listed with their descriptions; a secret one is typed
-  blind and left empty keeps its value. Certificates stay as the engine's files configure them.
+- Application settings the session's application declares are listed with their descriptions. A secret one is typed
+  blind, and left empty keeps its value. Certificates stay as the engine's files configure them.
 - A field a session file sets through a `${...}` placeholder keeps it when its value is not changed; changing it is
   refused, as its source owns it.
-- A store backed by files keeps the change; one held in memory loses it when the engine restarts, which the tab says.
+- A store backed by files keeps the change. One held in memory loses it when the engine restarts, as the tab says.
 - Every change is audited by the names of the fields it changed, never their values.
 
 ### Adding and removing sessions
@@ -79,13 +84,18 @@ session's settings, into one of the engine's session settings stores, and remove
 initiator's sessions are the targets it was built with: the console neither adds nor removes them, nor changes their
 identity.
 
+## Alerts tab
+
+The session's probes and their alerts: see [Alerts](alerts.md#a-sessions-alerts-tab).
+
 ## Send message tab
 
-Writers send application messages through the session, one per line (`35=D|11=ORDER-1|55=AAPL|...`), in order; the
+Writers send application messages through the session, one per line (`35=D|11=ORDER-1|55=AAPL|...`), in order. The
 first message the engine refuses stops the rest, and the error names it. The field separator is `|` or another
 character of your choice; PossDup sends them as possible duplicates. **Decode** shows the message under the cursor
 with the session's dictionary before sending it.
 
 ## Metrics and Logs tabs
 
-The session's own [metrics](metrics.md) and [logs](logs-and-trace.md), read from the backends of its emitters.
+The session's own [metrics](metrics.md) and [logs](logs-and-trace.md), read from the backends of its monitoring
+plugin and messages logger.
