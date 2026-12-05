@@ -58,6 +58,7 @@ nav:
       - Screenshots: screenshots.md
   - Using the console:
       - sessions.md
+      - alerts.md
       - high-availability.md
       - metrics.md
       - logs-and-trace.md

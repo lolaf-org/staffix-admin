@@ -18,6 +18,7 @@ exports them through OpenTelemetry. The browser only talks to the console, never
 - [Installation](installation.md): How do I install the console, create its users, run it in Docker, and get my engines to show up?
 - [Screenshots](screenshots.md): What do the console's main views look like?
 - [Sessions](sessions.md): What do the colours mean, and how do I log a session on, reset its numbers, edit its settings, send messages or see its availability?
+- [Alerts](alerts.md): Where do alerts show, what do their levels and states mean, and when can I clear one?
 - [High availability](high-availability.md): How do I see a pair of nodes, tell whether a session is protected, and switch over or take a node into maintenance?
 - [Metrics](metrics.md): Which meters can I chart, and what sets the finest rate a chart can show?
 - [Logs and trace](logs-and-trace.md): How do I search FIX logs, decode a message, follow an order across engines, and what does a search cost the backend?

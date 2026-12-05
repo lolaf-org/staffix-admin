@@ -98,11 +98,10 @@ See [Metrics](metrics.md#high-availability).
 
 ## Alerts
 
-The engine's `ha` probes and each session's `ha-replication` probe are listed with the other alerts, `ha-encryption`
-among them, raised by a node preferring encryption whose replication runs in clear; an `ha` alert or
-an alert from a follower's store opens the High availability page. The engine refuses to clear its `ha` probes, and a
-follower's store alert has no Clear, as the engine cannot clear a session it does not run. The `ha` probes reach the
-console only when the engine sets `alertsPublisherInstanceId`.
+The engine's `ha` probes and each session's `ha-replication` probe are listed with the other [alerts](alerts.md),
+`ha-encryption` among them, raised by a node preferring encryption whose replication runs in clear. An `ha` alert, or
+an alert from a follower's store, opens the High availability page. The engine refuses to clear its `ha` probes. The
+`ha` probes reach the console only when the engine sets `alertsPublisherInstanceId`.
 
 ## Demo
 

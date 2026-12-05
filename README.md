@@ -91,6 +91,7 @@ Also published at [staffix-admin.lolaf.org](https://staffix-admin.lolaf.org/).
 | [Connectors](docs/connectors.md) | Metrics and logs backends, `console.yaml`, credentials |
 | [Backends](docs/backends.md) | Prometheus, Loki, Elasticsearch, ClickHouse and OpenTelemetry collector setup |
 | [Sessions](docs/sessions.md) | Statuses, control, settings, sending, availability |
+| [Alerts](docs/alerts.md) | Alerts page, bells, a session's probes, clearing |
 | [High availability](docs/high-availability.md) | Pairs, replication state, switchover, maintenance, re-sync |
 | [Metrics](docs/metrics.md) | Meters, statistics, rate windows |
 | [Logs and trace](docs/logs-and-trace.md) | Log search, decoding, CSV, order trace |

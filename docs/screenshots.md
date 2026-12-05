@@ -37,8 +37,7 @@ replication state. See [High availability](high-availability.md#high-availabilit
 
 ## Alerts
 
-Every active alert of every engine, worst first, with its probe, message and runbook. What raises them is set in the
-engines: see staffix's [alerting guide](https://staffix.lolaf.org/alerting/).
+Every active alert of every engine, worst first, with its probe, message and runbook. See [Alerts](alerts.md).
 
 ![Alerts page: active alerts with level, engine, session, probe and message](images/alerts.png)
 

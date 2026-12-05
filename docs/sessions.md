@@ -82,6 +82,10 @@ session's settings, into one of the engine's session settings stores, and remove
 initiator's sessions are the targets it was built with: the console neither adds nor removes them, nor changes their
 identity.
 
+## Alerts tab
+
+The session's probes and their alerts: see [Alerts](alerts.md#a-sessions-alerts-tab).
+
 ## Send message tab
 
 Writers send application messages through the session, one per line (`35=D|11=ORDER-1|55=AAPL|...`), in order; the
