@@ -1,7 +1,7 @@
 # Alerts
 
 An engine watches its sessions with probes: checks it evaluates at an interval, each raising an alert when what it
-watches goes wrong, such as a session down within session time. The console shows the alerts the engines raise; it
+watches goes wrong, such as a session down within session time. The console shows the alerts the engines raise, and
 raises none itself. Which probes run and when they fire is set in the engines: see staffix's
 [alerting guide](https://staffix.lolaf.org/alerting/).
 
@@ -13,7 +13,7 @@ oldest alert.
 
 - **Alerts tab**, in the menu bar: counts every ongoing alert of every engine.
 - **Session boxes** on the Sessions page carry a bell coloured by the session's worst level, with the number of
-  alerts from two; the box's tooltip lists them. Each group shows a bell for its sessions.
+  alerts when there are two or more. The box's tooltip lists them. Each group shows a bell for its sessions.
 - **Engine cards** show one bell per level, counting the sessions in alert at that worst level: a click shows only
   those sessions, a second click shows them all again. The "With or without alerts" filter does the same across
   engines.

@@ -16,8 +16,8 @@ The page offers the meters the scope's running sessions publish, as their engine
 - the timers, gauges and counters the session's application created through `FixSessionsMonitoringContext`, split by
   their own tags. An application's meter shows once the application asked for it in that session.
 
-A timer reads as a quantile (when it publishes its percentile histogram), a mean or a rate; a gauge as its value; a
-counter as its rate per second. The logon status gauge is not charted: the session's
+A timer reads as a quantile (when it publishes its percentile histogram), a mean or a rate. A gauge reads as its
+value, and a counter as its rate per second. The logon status gauge is not charted: the session's
 [availability](sessions.md#availability) shows it.
 
 ## Period and rate window
@@ -33,8 +33,8 @@ A rate is averaged over a window, the step by default, never narrower than the d
 The [High availability](high-availability.md) page charts each group over its own period, one series per node so a
 chart reads across a failover. Follower lag and follower acknowledgement latency have one series per follower
 instead, joined across the leaders it followed, so a disaster-recovery copy far away does not blur the standby's. A
-chart split by `mode` or `reason` shows one node only. These are engine meters, read
-through the node's monitoring plugin (`monitoringInstanceId` when the engine sets one, else through its sessions).
+chart split by `mode` or `reason` shows one node only. These are engine meters, read through the node's monitoring
+plugin: `monitoringInstanceId` when the engine sets one, else its sessions'.
 
 - Latency: follower lag, current lag, follower acknowledgement latency, `SYNC` acknowledgement latency by mode, follower
   store write (only `SYNC_RECEIVED` sessions feed it). A timer reads as p99 when every node listing it publishes its
