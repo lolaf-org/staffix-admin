@@ -54,9 +54,9 @@ docker run -p 8080:8080 \
     ghcr.io/lolaf-org/staffix-admin:0.9.0
 ```
 
-- The image's `config/` is the distribution's, with the same `admin` and `engine` users. Mount your own in its place, starting
-  from the archive's `config/`: `application.yml`, `jaas.conf`, your users file or JAAS module, and the two
-  `*.schema.json` if you edit the YAML files.
+- The image's `config/` is the distribution's, with the same `admin` and `engine` users. Mount your own in its
+  place, starting from the archive's `config/`: `application.yml`, `jaas.conf`, your users file or JAAS module, and
+  the two `*.schema.json` if you edit the YAML files.
 - `/data` is the data directory: `console.yaml` lives there, so keep it on a volume.
 - `JAVA_OPTS` passes JVM options; any setting can also come from the environment
   (`staffix.admin.engine-request-timeout` as `STAFFIX_ADMIN_ENGINEREQUESTTIMEOUT`).

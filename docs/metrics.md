@@ -12,7 +12,8 @@ The page offers the meters the scope's running sessions publish, as their engine
 `GET meters`), each with what it measures in its tooltip:
 
 - staffix's own: message rates in and out, message read, write, decoding and encoding latencies, round-trip time and
-  clock offset (both need staffix's RTT measurement enabled);
+  clock offset (both need staffix's [RTT measurement](https://staffix.lolaf.org/network-monitoring/#turning-it-on)
+  enabled);
 - the timers, gauges and counters the session's application created through `FixSessionsMonitoringContext`, split by
   their own tags. An application's meter shows once the application asked for it in that session.
 

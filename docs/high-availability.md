@@ -114,7 +114,8 @@ See [Metrics](metrics.md#high-availability).
 The engine's `ha` probes and each session's `ha-replication` probe are listed with the other [alerts](alerts.md).
 Among them, `ha-encryption` is raised by a node that prefers encryption but replicates in clear. An `ha` alert, or an
 alert from a follower's store, opens the High availability page. The engine refuses to clear its `ha` probes. They
-reach the console only when the engine sets `alertsPublisherInstanceId`.
+reach the console only when the engine sets `alertsPublisherInstanceId`: see staffix's
+[alerting guide](https://staffix.lolaf.org/alerting/#the-engines-own-components).
 
 ## Demo
 

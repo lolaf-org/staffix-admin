@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE.txt)
 [![Documentation](https://img.shields.io/badge/docs-staffix--admin.lolaf.org-blue.svg)](https://staffix-admin.lolaf.org/)
 
-A web admin console for [staffix](https://github.com/lolaf-org/staffix) FIX engines: see every session of every
+A web admin console for [staffix](https://staffix.lolaf.org/) FIX engines: see every session of every
 engine at a glance, control and configure them, and read their metrics and FIX logs, from one place.
 
 ![The sessions page: every session of every engine, coloured by status](docs/images/sessions-overview.png)

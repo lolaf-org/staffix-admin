@@ -61,9 +61,9 @@ staffix.messages-loggers-otlp.instances.fix-logs.otlp-endpoint-url=http://otel-c
 ```
 
 The monitoring exports every 10 seconds by default (its `step`), which sets the finest rate a chart can show: see
-[Rate windows](backends.md#rate-windows). Round-trip time and clock offset need round-trip time (RTT) measurement on
-the session and the monitoring settings' `rttLatencyEnabled` and `clockOffsetEnabled`, which only the Java settings
-offer.
+[Rate windows](backends.md#rate-windows). Round-trip time and clock offset need
+[round-trip time (RTT) measurement](https://staffix.lolaf.org/network-monitoring/#turning-it-on) on the session and
+the monitoring settings' `rttLatencyEnabled` and `clockOffsetEnabled`, which only the Java settings offer.
 
 Without Spring Boot, and for every setting, see staffix's [Monitoring](https://staffix.lolaf.org/monitoring/#metrics)
 and [Stores and loggers](https://staffix.lolaf.org/stores-and-loggers/#message-loggers). A session logging through

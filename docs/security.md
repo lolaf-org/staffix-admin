@@ -87,7 +87,8 @@ staffix:
 [Configuration](configuration.md#console). An engine refused for a plain `http` URL is answered 400 and logged.
 `require-engine-tls` is off by default only so the demo and a local setup work without certificates.
 
-On the engine side, staffix's HTTP admin connector serves HTTPS with `sslContext` (Spring Boot
-`staffix.admin-api-http.ssl-bundle`) and trusts an HTTPS console with its announcement's `sslContext`
-(`staffix.admin-api-http.announce-ssl-bundle`), the JVM's default truststore otherwise. Client certificates are not
-supported yet.
+On the engine side, staffix's
+[HTTP admin connector](https://staffix.lolaf.org/runtime-administration/#http-for-the-staffix-admin-console) serves
+HTTPS with `sslContext` (Spring Boot `staffix.admin-api-http.ssl-bundle`). It trusts an HTTPS console with its
+announcement's `sslContext` (`staffix.admin-api-http.announce-ssl-bundle`), else with the JVM's default truststore.
+Client certificates are not supported yet.
