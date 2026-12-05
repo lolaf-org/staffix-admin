@@ -61,7 +61,8 @@ staffix-admin/bin/staffix-admin.sh
 ```
 
 Change the `admin` and `engine` passwords before anyone else can reach it, then connect your engines: see
-[Connecting engines](docs/connecting-engines.md).
+[Connecting engines](docs/connecting-engines.md). Before running it in production, see
+[Running in production](docs/production.md).
 
 ### Demo
 
@@ -87,6 +88,7 @@ Also published at [staffix-admin.lolaf.org](https://staffix-admin.lolaf.org/).
 |---|---|
 | [Installation](docs/installation.md) | Distribution, users, Docker image |
 | [Connecting engines](docs/connecting-engines.md) | Engine user, admin API, OTLP exports, collector, connector |
+| [Running in production](docs/production.md) | Checklist, service, logs, backups, upgrades |
 | [Screenshots](docs/screenshots.md) | The console's main views |
 | [Configuration](docs/configuration.md) | Every setting and its default |
 | [Connectors](docs/connectors.md) | Metrics and logs backends, `console.yaml`, credentials |

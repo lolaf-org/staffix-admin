@@ -50,4 +50,5 @@ See [Credentials](connectors.md#credentials).
 ## Server
 
 Spring Boot's own settings apply, such as `server.port` (default `8080`), `server.ssl.bundle` and
-`server.forward-headers-strategy`: see [TLS](security.md#tls).
+`server.forward-headers-strategy` (see [TLS](security.md#tls)), `logging.*`, and `management.*` for the health
+endpoint (see [Running in production](production.md#health-checks)).

@@ -61,3 +61,5 @@ docker run -p 8080:8080 \
   `COPY my-plugin.jar plugins/`, rather than mounting over `plugins/`, which would hide the store and audit log the
   console needs.
 - The console serves plain HTTP until told otherwise: see [TLS](security.md#tls).
+
+Before others can reach the console, go through [Running in production](production.md).

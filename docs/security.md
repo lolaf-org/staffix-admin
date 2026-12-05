@@ -13,6 +13,10 @@ your directory.
 | `WRITER` | Also changes: session control, settings, sending messages, connectors (implies `READER`) |
 | `ENGINE` | Only announces engines; cannot open the UI |
 
+Besides the login itself, the console serves without a login only its UI's files, the
+[health endpoint](production.md#health-checks) and the API description at `/v3/api-docs`, which lists the routes and
+their fields but no data.
+
 Map your JAAS principals to roles with `staffix.admin.security.role-mappings`, by the principal's name. Which
 principals a login module gives, and how it names them, depends on the module: a group may be `fix-ops` or a full DN
 such as `cn=fix-ops,ou=groups,dc=example,dc=org`. Spring Boot drops any character of a key other than letters, digits,

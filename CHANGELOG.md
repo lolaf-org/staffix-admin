@@ -53,6 +53,8 @@ could mean.
 - **The demo and the sandbox have high availability nodes**, the demo's pair playing a stalled follower, a snapshot,
   a clean handover and a failover, with a disaster-recovery copy beside them; the sandbox's three nodes elected with a
   witness, two sync followers and a disaster-recovery copy, the bank's initiators reaching whichever leads.
+- **A health endpoint**, `/actuator/health`, answered without a login, for load balancers and container
+  orchestrators.
 - **Settings saved but not yet in use are marked** on the session's box, its status and its settings: a logged-on
   session whose settings were saved without a restart runs on its previous ones until it next connects.
 
