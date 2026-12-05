@@ -1,5 +1,7 @@
 # Connectors
 
+![Connectors page: connectors, global defaults and engines](images/connectors.png)
+
 The console reads the engines' metrics and FIX logs from backends, never from the engines: a connector describes one
 backend. A connector has an id, a name, a kind and that kind's settings; there can be several of a kind, e.g. one
 Loki per environment.

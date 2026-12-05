@@ -47,6 +47,17 @@ jobs:
       timeout-minutes: 120
     secrets: inherit
 
+  docs:
+    needs: release
+    if: ${{ !inputs.dryRun }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml
+    with:
+      ref: ${{ inputs.performOnly && inputs.tag || format('v{0}', inputs.releaseVersion) }}
+
   # The shared workflow ends at the GitHub Release; what an operator downloads is the archive and the image
   distribution:
     needs: release

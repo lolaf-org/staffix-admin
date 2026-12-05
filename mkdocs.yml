@@ -1,0 +1,71 @@
+site_name: staffix-admin
+site_url: https://staffix-admin.lolaf.org/
+site_description: Web admin console for staffix FIX engines, with session control and settings, metrics, FIX logs and high availability.
+repo_url: https://github.com/lolaf-org/staffix-admin
+repo_name: lolaf-org/staffix-admin
+edit_uri: ""
+copyright: Apache License 2.0 · <a href="https://www.lolaf.org/">lolaf.org</a> · <a href="https://github.com/lolaf-org/staffix-admin/tags">Older versions</a>
+
+docs_dir: docs
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: green
+      toggle:
+        icon: material/brightness-4
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: green
+      toggle:
+        icon: material/brightness-7
+        name: Light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+plugins:
+  - search
+
+validation:
+  anchors: warn
+
+nav:
+  - Getting started:
+      - Overview: index.md
+      - installation.md
+      - Screenshots: screenshots.md
+  - Using the console:
+      - sessions.md
+      - high-availability.md
+      - metrics.md
+      - logs-and-trace.md
+  - Configuring:
+      - configuration.md
+      - connectors.md
+      - backends.md
+      - security.md
+      - plugins.md
+  - Development: development.md
+  - staffix documentation: https://staffix.lolaf.org/
