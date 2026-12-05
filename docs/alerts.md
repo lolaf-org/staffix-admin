@@ -40,8 +40,7 @@ and, when it repeats an ongoing alert, how often. On hover, the probe's name giv
 its last evaluation.
 
 A probe in no alert reads `Normal`, or `Not evaluated yet`. A probe that runs only while its session is logged in reads
-`Suspended` while the session is logged out: its last evaluation predates the logout. This needs engines on staffix
-0.9.2; an older engine shows such a probe as normal.
+`Suspended` while the session is logged out: its last evaluation predates the logout.
 
 ## Clearing an alert
 
