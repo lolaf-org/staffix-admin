@@ -18,8 +18,17 @@ into its jar or ships as more jars in `plugins/`.
 
 The distribution's own `plugins/` holds the YAML store, the audit log and the Prometheus, Loki, Elasticsearch and
 ClickHouse connectors (the demo distribution adds the demo connector). The console refuses to start without a store
-and an audit sink; the connectors you do not use can go. In the Docker image, add plugins by building on it rather than
-mounting over `plugins/`: see [Installation](installation.md#docker-image).
+and an audit sink; the connectors you do not use can go.
+
+## In the Docker image
+
+Add your plugins by building on the image rather than mounting over `plugins/`, which would hide the store and the
+audit log the console needs:
+
+```dockerfile
+FROM ghcr.io/lolaf-org/staffix-admin:0.9.0
+COPY my-plugin.jar plugins/
+```
 
 ## Writing an audit sink
 

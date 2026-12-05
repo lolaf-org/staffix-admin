@@ -17,17 +17,16 @@ The page offers the meters the scope's running sessions publish, as their engine
   their own tags. An application's meter shows once the application asked for it in that session.
 
 A timer reads as a quantile (when it publishes its percentile histogram), a mean or a rate; a gauge as its value; a
-counter as its rate per second. The
-logon status gauge is not charted: the session's [availability](sessions.md#availability) shows it.
+counter as its rate per second. The logon status gauge is not charted: the session's
+[availability](sessions.md#availability) shows it.
 
 ## Period and rate window
 
 The period is one of the last 15 minutes up to 7 days, live (the last 15 minutes, refreshed every 2 seconds), or a
 custom range of up to 31 days. A chart holds about 240 points, down to a point a second over a few minutes.
 
-A rate is averaged over a window, the step by default. A rate needs two samples in its window, so the window cannot
-go under twice the engine's export step, nor under the connector's `minRateWindow`; the chart says the window it used.
-See [Backends](backends.md) for what sets those floors.
+A rate is averaged over a window, the step by default, never narrower than the data allows: see
+[Rate windows](backends.md#rate-windows). The chart says the window it used.
 
 ## High availability
 

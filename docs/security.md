@@ -83,10 +83,9 @@ staffix:
     require-engine-tls: true
 ```
 
-- `staffix.admin.engine-ssl-bundle`: the bundle whose truststore the console trusts engines' HTTPS certificates with;
-  unset uses the JVM's default truststore.
-- `staffix.admin.require-engine-tls`: refuses an engine announcing a plain `http` URL (400, logged). Off by default
-  so the demo and a local setup work without certificates; turn it on in production.
+`staffix.admin.engine-ssl-bundle` and `staffix.admin.require-engine-tls` are described in
+[Configuration](configuration.md#console). An engine refused for a plain `http` URL is answered 400 and logged;
+`require-engine-tls` is off by default only so the demo and a local setup work without certificates.
 
 On the engine side, staffix's HTTP admin connector serves HTTPS with `sslContext` (Spring Boot
 `staffix.admin-api-http.ssl-bundle`) and trusts an HTTPS console with its announcement's `sslContext`

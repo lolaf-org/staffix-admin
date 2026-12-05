@@ -30,7 +30,8 @@ bin/staffix-admin.sh
 ```
 
 Open http://localhost:8080. Every setting is listed in [Configuration](configuration.md); to log in against your own
-directory instead of the users file, see [Security](security.md). The connectors you declare are kept under `data/`.
+directory instead of the users file, see [Security](security.md). The connectors you declare are kept in
+`data/console.yaml`: see [console.yaml](connectors.md#consoleyaml).
 
 ## Connecting engines
 
@@ -57,9 +58,7 @@ docker run -p 8080:8080 \
 - `/data` is the data directory: `console.yaml` lives there, so keep it on a volume.
 - `JAVA_OPTS` passes JVM options; any setting can also come from the environment
   (`staffix.admin.engine-request-timeout` as `STAFFIX_ADMIN_ENGINEREQUESTTIMEOUT`).
-- Plugins of your own: build on the image, `FROM ghcr.io/lolaf-org/staffix-admin:0.9.0` then
-  `COPY my-plugin.jar plugins/`, rather than mounting over `plugins/`, which would hide the store and audit log the
-  console needs.
+- Plugins of your own: build on the image, see [Plugins](plugins.md#in-the-docker-image).
 - The console serves plain HTTP until told otherwise: see [TLS](security.md#tls).
 
 Before others can reach the console, go through [Running in production](production.md).

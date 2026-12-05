@@ -4,18 +4,22 @@ What each backend needs so the console can read what staffix exports: Prometheus
 ClickHouse. `staffix-admin-sandbox/docker` holds working configurations of all of them: see the
 [sandbox](../staffix-admin-sandbox/README.md).
 
+## Rate windows
+
+A rate needs two samples in the window it is averaged over, so the data sets the narrowest window a chart can show.
+The console widens every window to at least twice the engine's OTLP export `step` (staffix default 10 s), which it
+reads from the engine. A connector's `minRateWindow` adds a floor for what the console cannot read: Prometheus's
+scrape interval, or the step of an engine that does not report one.
+
 ## Prometheus
 
 Prometheus charts read the engines' micrometer meters received through the OpenTelemetry collector with
 `translation_strategy: UnderscoreEscapingWithoutSuffixes`: a meter or a tag named with dots or dashes reads with
-underscores. Another translation strategy, which adds unit suffixes, is not supported. RTT and clock offset need
-staffix's RTT measurement enabled.
+underscores. Another translation strategy, which adds unit suffixes, is not supported.
 
-A rate needs two samples in the window it is averaged over, so the data sets the finest window a chart can show:
-twice the engine's OTLP export `step` (staffix default 10 s), and twice the Prometheus scrape interval when
-Prometheus scrapes the collector's `prometheus` exporter. The console knows the first from the engine; set the
-connector's `minRateWindow` to the second (with Prometheus's own OTLP receiver there is no scrape: set it no higher
-than twice the export step).
+When Prometheus scrapes the collector's `prometheus` exporter, set the connector's `minRateWindow` to twice the scrape
+interval (default 20 s). With Prometheus's own OTLP receiver there is no scrape: set it no higher than twice the
+export step.
 
 Scrape faster than the engines export, e.g. every 2 s for a 5 s step: the collector keeps only each meter's latest
 export, so a scrape at the same pace misses exports and leaves too few samples for the narrowest windows, which then
@@ -55,8 +59,7 @@ collector needs two processors on the metrics pipeline (as in
 Points are computed per step: a rate from the recordings of the buckets in its window, a mean from their sum and
 count, a quantile once per window from the histogram (so a window wider than the step gives fewer points), a gauge's
 value as its average over the step. A mean or a quantile is approximated from the histogram's buckets, and a timer
-without a histogram (an `aggregate_metric_double`) has a rate and a mean but no quantile. Set `minRateWindow` to twice
-the engines' export step.
+without a histogram (an `aggregate_metric_double`) has a rate and a mean but no quantile.
 
 A logs text filter matches whole words of the message, case insensitive (`body.text` is a text field), rather than
 any substring. A trace or a field value is found through the index as a phrase, whatever the period, and the console
@@ -77,5 +80,4 @@ the attribute maps.
 
 **Metrics.** Timers are stored as cumulative histograms, one row per export: the console takes the difference between
 consecutive exports of each series (an engine restart starts a new series), then computes rates, means and quantiles
-per window, a quantile interpolated within the histogram's buckets. No collector processor is needed. Set
-`minRateWindow` to twice the engines' export step.
+per window, a quantile interpolated within the histogram's buckets. No collector processor is needed.
