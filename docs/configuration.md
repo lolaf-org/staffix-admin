@@ -2,7 +2,7 @@
 
 The console is a Spring Boot application: settings come from `config/application.yml` in the directory it starts
 in, from the command line (`--staffix.admin.data-dir=...`) or from the environment (`STAFFIX_ADMIN_DATADIR`). What
-admins change at runtime, connectors and trace settings, lives in `console.yaml` instead: see
+admins change at runtime, the connectors and trace settings, lives in `console.yaml` instead: see
 [Connectors](connectors.md).
 
 ## Editing the YAML files
@@ -10,7 +10,7 @@ admins change at runtime, connectors and trace settings, lives in `console.yaml`
 `config/` ships the JSON schemas of both files, `application.schema.json` and `console.schema.json`. With an editor
 using the YAML language server, such as VS Code's YAML extension, they complete the settings, show each one's
 description and default, and flag a misspelled name or a malformed value. `application.yml` names its schema on its
-first line; the console writes the same line at the top of `console.yaml` on every save, as long as
+first line. The console writes the same line at the top of `console.yaml` on every save, as long as
 `config/console.schema.json` exists in the directory it starts in. Otherwise, map a schema to its file in the
 editor's settings.
 

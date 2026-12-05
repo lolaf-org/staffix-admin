@@ -4,8 +4,8 @@
 
 Operators log in against JAAS. Point `staffix.admin.security.jaas-config` at a JAAS configuration whose login
 context is `staffix-admin` (or use the JVM's `-Djava.security.auth.login.config`). The distribution's
-`config/jaas.conf` reads `config/users.properties`; replace that module with your own (LDAP...) to log in against
-your directory.
+`config/jaas.conf` reads `config/users.properties`. To log in against your directory, replace that module with your
+own, such as an LDAP one.
 
 | Role | |
 |---|---|
@@ -34,12 +34,12 @@ staffix:
 
 ## Engine announcements
 
-Engines announce themselves with an `ENGINE` user's credentials and a bearer token the console then calls them with.
-An engine already registered that announces another URL or token is accepted only if it answers there with that
-token and, when its URL changed, no longer answers at the old one: so an `ENGINE` user cannot point a live engine's
-operations at another server, while an engine restarted with a new token, or moved, is taken at once. An engine id
-never seen, or one whose engine is down, is accepted as announced: keep the `ENGINE` password as secret as an
-operator's.
+Engines announce themselves with an `ENGINE` user's credentials and a bearer token, which the console then calls them
+with. An engine already registered may announce another URL or token. The console accepts it only if the engine
+answers there with that token and, when its URL changed, no longer answers at the old one. So an `ENGINE` user cannot
+point a live engine's operations at another server, while an engine restarted with a new token, or moved, is taken at
+once. An engine id never seen, or one whose engine is down, is accepted as announced: keep the `ENGINE` password as
+secret as an operator's.
 
 The browser only ever talks to the console: engine URLs and tokens never reach it.
 
@@ -56,8 +56,8 @@ logging. To keep it elsewhere (a database, a SIEM), [write a sink](plugins.md#wr
 Two links carry credentials: browsers and engines to the console (logins, session cookies, engine announcements
 with their tokens), and the console to the engines (each engine's bearer token, on every call).
 
-The console serves HTTPS with a Spring Boot SSL bundle; behind a TLS-terminating proxy instead, let it trust the
-proxy's forwarded headers so it knows requests came in over HTTPS and marks its session cookie secure:
+The console serves HTTPS with a Spring Boot SSL bundle. Behind a proxy that terminates TLS, let it trust the proxy's
+forwarded headers instead, so it knows requests came in over HTTPS and marks its session cookie secure:
 
 ```yaml
 spring:
@@ -84,7 +84,7 @@ staffix:
 ```
 
 `staffix.admin.engine-ssl-bundle` and `staffix.admin.require-engine-tls` are described in
-[Configuration](configuration.md#console). An engine refused for a plain `http` URL is answered 400 and logged;
+[Configuration](configuration.md#console). An engine refused for a plain `http` URL is answered 400 and logged.
 `require-engine-tls` is off by default only so the demo and a local setup work without certificates.
 
 On the engine side, staffix's HTTP admin connector serves HTTPS with `sslContext` (Spring Boot

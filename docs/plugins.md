@@ -3,7 +3,7 @@
 Every jar in `plugins/` (next to `staffix-admin.jar`; `-Dloader.path=...` names another directory) joins the
 console's class path at startup. A plugin is a jar whose
 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` names its auto-configuration, which
-registers beans of the console's SPIs:
+registers beans of the console's SPIs, the interfaces a plugin implements:
 
 | SPI (module) | What a plugin's bean does |
 |---|---|
@@ -37,8 +37,8 @@ own, a database or a SIEM, write one.
 
 1. Implement `AuditSink` from `staffix-admin-audit-spi` (`provided`). `record(AuditEntry)` is called after the
    action, on the request's thread: keep it short, or hand the entry to a thread of your own. A sink that throws is
-   logged and neither stops the other sinks nor undoes the action, which already happened, so a sink that must not
-   lose entries buffers or retries itself.
+   logged, and neither stops the other sinks nor undoes the action, which already happened. A sink that must not lose
+   entries buffers or retries itself.
 2. Declare it as a bean in an `@AutoConfiguration` class, named in your jar's
    `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
 3. Drop the jar into `plugins/`. Every sink receives every entry: keep `staffix-admin-audit-log` next to yours to
