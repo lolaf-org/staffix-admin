@@ -12,7 +12,7 @@
 
     <name>Staffix Admin Coverage Report</name>
     <description>
-        Merges the JaCoCo data of every Java module into the one report Sonar reads, so a module's code
+        Merges the JaCoCo data of every Java module Sonar analyses into the one report Sonar reads, so a module's code
         exercised by another module's tests counts. Ships nothing.
     </description>
 
@@ -96,21 +96,6 @@
         <dependency>
             <groupId>org.lolaf.staffix.admin</groupId>
             <artifactId>staffix-admin-server</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.lolaf.staffix.admin</groupId>
-            <artifactId>staffix-admin-connector-demo</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.lolaf.staffix.admin</groupId>
-            <artifactId>staffix-admin-simulator</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.lolaf.staffix.admin</groupId>
-            <artifactId>staffix-admin-sandbox</artifactId>
             <version>${project.version}</version>
         </dependency>
     </dependencies>

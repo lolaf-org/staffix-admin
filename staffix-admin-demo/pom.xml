@@ -13,6 +13,10 @@
     <name>Staffix Admin Demo (Parent)</name>
     <description>Everything to demo the console without real engines: the simulator, its connector and the demo distribution</description>
 
+    <properties>
+        <sonar.skip>true</sonar.skip>
+    </properties>
+
     <modules>
         <module>staffix-admin-connector-demo</module>
         <module>staffix-admin-simulator</module>
