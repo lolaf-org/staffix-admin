@@ -95,11 +95,11 @@ compared, so its differences stay listed.
 Writers only, each confirmed and [audited](security.md):
 
 - **Switchover**, on the leader: its sessions log out and log on from a follower, without the sequence number jump of
-  a failover. It needs a follower in sync and a leader election able to hand leadership over. By default the engine
-  picks the most caught up sync follower. The confirmation lists every follower so you can pick another, a
-  disaster-recovery copy included: it loses no write, as it is sent every one first. A follower not connected,
-  catching up or in maintenance is listed but cannot be picked. When the follower's store is too far behind or not in
-  sync, the engine refuses, and the console says why.
+  a failover. It needs a follower in sync and a leader election able to hand leadership over. The confirmation lists
+  every follower with the most caught up sync follower picked, and you can pick another, a disaster-recovery copy
+  included: it loses no write, as it is sent every one first. The engine is asked for the follower picked. A follower
+  not connected, catching up or in maintenance is listed but cannot be picked. When the follower's store is too far
+  behind, it is not in sync or the election will not let it lead, the engine refuses, and the console says why.
 - **Maintenance** and **End maintenance**, on any node whose election supports it: the node stops or resumes standing
   for election. On a leader, maintenance switches over first and fails if that does.
 - **Re-sync all** on the leader, or **Re-sync** on one session of the table: copies the session again by snapshot.

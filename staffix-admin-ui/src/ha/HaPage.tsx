@@ -339,9 +339,9 @@ function NodeActions({ pair, node, leads }: { pair: HaPair; node: HaNode; leads:
   const status = node.status!
   const choices = leads ? switchoverChoices(pair, node) : []
   const anyReady = choices.some((choice) => !choice.unavailable)
-  const syncFollowerReady = choices.some((choice) => choice.syncFollower && !choice.unavailable)
   const pickedReady = choices.some((choice) => choiceId(choice) === successor && !choice.unavailable)
-  const chosen = (pickedReady ? successor : undefined) ?? (syncFollowerReady ? undefined : choices.find((choice) => !choice.unavailable)?.node.status?.nodeId)
+  const preselected = defaultSuccessor(choices)
+  const chosen = pickedReady ? successor : preselected && choiceId(preselected)
   return (
     <Flex gap={6}>
       {leads && (
@@ -391,30 +391,33 @@ function choiceId(choice: SwitchoverChoice): string {
 }
 
 /**
- * Left alone, the engine picks the most caught up sync follower; the operator may name any follower ready instead.
+ * The most caught up sync follower ready, else the most caught up follower ready: the choices come sorted that way.
+ * Always sent to the engine, whose own pick may differ from the one shown, as it did for a node in maintenance.
  */
+function defaultSuccessor(choices: SwitchoverChoice[]): SwitchoverChoice | undefined {
+  return choices.find((choice) => choice.syncFollower && !choice.unavailable) ?? choices.find((choice) => !choice.unavailable)
+}
+
 function SwitchoverConfirm({ from, choices, successor, onSuccessor }: {
   from: HaNode
   choices: SwitchoverChoice[]
   successor: string | undefined
-  onSuccessor: (nodeId: string | undefined) => void
+  onSuccessor: (nodeId: string) => void
 }) {
-  const best = choices.find((choice) => choice.syncFollower && !choice.unavailable)
+  const preselected = defaultSuccessor(choices)
   const label = (choice: SwitchoverChoice) => {
     const kind = choice.syncFollower ? '' : ' (disaster recovery)'
-    return `${choice.node.engineId}${kind}${choice.unavailable ? `, ${choice.unavailable}` : ''}`
+    const state = choice.unavailable ? `, ${choice.unavailable}` : choice === preselected ? ', most caught up' : ''
+    return `${choice.node.engineId}${kind}${state}`
   }
   return (
     <Flex vertical gap={8}>
       <span>Switch over from {from.engineId}? Its sessions log out and log on from:</span>
       <Radio.Group
         vertical
-        value={successor ?? ''}
-        onChange={(event) => onSuccessor(event.target.value || undefined)}
-        options={[
-          { value: '', label: best ? `the most caught up sync follower, ${best.node.engineId} now` : 'the most caught up sync follower, none ready now', disabled: !best },
-          ...choices.map((choice) => ({ value: choiceId(choice), label: label(choice), disabled: choice.unavailable != null })),
-        ]}
+        value={successor}
+        onChange={(event) => onSuccessor(event.target.value)}
+        options={choices.map((choice) => ({ value: choiceId(choice), label: label(choice), disabled: choice.unavailable != null }))}
       />
     </Flex>
   )

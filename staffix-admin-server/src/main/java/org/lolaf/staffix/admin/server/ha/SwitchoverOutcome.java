@@ -19,6 +19,10 @@ public enum SwitchoverOutcome {
     TRANSFERRED,
     NO_FOLLOWER_IN_SYNC,
     FOLLOWER_STORE_BEHIND,
+    /**
+     * From staffix 0.9.3: the election would not let the successor lead, such as a node in maintenance.
+     */
+    ELECTION_REFUSES_SUCCESSOR,
     NOT_HANDED_OVER,
     NOT_TRANSFERRED
 }

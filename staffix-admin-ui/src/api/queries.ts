@@ -55,6 +55,7 @@ const SWITCHOVER_MESSAGES: Record<Schemas['SwitchoverResult']['outcome'], string
   TRANSFERRED: 'Leadership switched over',
   NO_FOLLOWER_IN_SYNC: 'Not switched over: no sync follower is in sync',
   FOLLOWER_STORE_BEHIND: 'Not switched over: the sync followers have too much left to store, the sessions stayed here',
+  ELECTION_REFUSES_SUCCESSOR: 'Not switched over: the election will not let the follower lead, as in maintenance; the sessions stayed here',
   NOT_HANDED_OVER: 'Not switched over: the follower did not take every write, the sessions resumed here',
   NOT_TRANSFERRED: 'Not switched over: the election did not move leadership, the sessions resumed here',
 }
