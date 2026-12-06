@@ -21,6 +21,9 @@
 `./mvnw install` builds everything. The build downloads its own Node into `staffix-admin-ui/node/`, so no system Node
 is needed.
 
+The plugin versions, the test libraries and the release setup come from the parent POM,
+[`org.lolaf:lolaf-parent`](https://github.com/lolaf-org/parent-pom); its README lists the properties a module can set.
+
 The distribution lands in `staffix-admin-dist/target/`: `staffix-admin-<version>.tar.gz`, and unpacked under
 `staffix-admin/staffix-admin/`. `run-admin.sh` starts it from the repository root, so `data/` stays there. The image
 builds from it:
