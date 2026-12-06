@@ -26,7 +26,8 @@ import java.io.IOException;
 
 /**
  * Serves the UI and falls back to {@code index.html} for unknown paths, so a client-side route survives a reload.
- * Paths under {@code api/} never fall back: an unknown API call must stay a 404.
+ * Paths under {@code api/} and {@code actuator/} never fall back: an unknown API call or a probe of an endpoint not
+ * exposed must stay a 404.
  */
 @Configuration
 public class SinglePageAppConfig implements WebMvcConfigurer {
@@ -50,7 +51,7 @@ public class SinglePageAppConfig implements WebMvcConfigurer {
             if (requested.exists() && requested.isReadable()) {
                 return requested;
             }
-            return resourcePath.startsWith("api/") ? null : INDEX;
+            return resourcePath.startsWith("api/") || resourcePath.startsWith("actuator/") ? null : INDEX;
         }
     }
 }

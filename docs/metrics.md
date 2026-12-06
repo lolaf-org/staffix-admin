@@ -12,29 +12,30 @@ The page offers the meters the scope's running sessions publish, as their engine
 `GET meters`), each with what it measures in its tooltip:
 
 - staffix's own: message rates in and out, message read, write, decoding and encoding latencies, round-trip time and
-  clock offset (both need staffix's RTT measurement enabled);
-- the timers and gauges the session's application created through `FixSessionsMonitoringContext`, split by their own
-  tags. An application's meter shows once the application asked for it in that session.
+  clock offset (both need staffix's [RTT measurement](https://staffix.lolaf.org/network-monitoring/#turning-it-on)
+  enabled);
+- the timers, gauges and counters the session's application created through `FixSessionsMonitoringContext`, split by
+  their own tags. An application's meter shows once the application asked for it in that session.
 
-A timer reads as a quantile (when it publishes its percentile histogram), a mean or a rate; a gauge as its value. The
-logon status gauge is not charted: the session's [availability](sessions.md#availability) shows it.
+A timer reads as a quantile (when it publishes its percentile histogram), a mean or a rate. A gauge reads as its
+value, and a counter as its rate per second. The logon status gauge is not charted: the session's
+[availability](sessions.md#availability) shows it.
 
 ## Period and rate window
 
 The period is one of the last 15 minutes up to 7 days, live (the last 15 minutes, refreshed every 2 seconds), or a
 custom range of up to 31 days. A chart holds about 240 points, down to a point a second over a few minutes.
 
-A rate is averaged over a window, the step by default. A rate needs two samples in its window, so the window cannot
-go under twice the engine's export step, nor under the connector's `minRateWindow`; the chart says the window it used.
-See [Backends](backends.md) for what sets those floors.
+A rate is averaged over a window, the step by default, never narrower than the data allows: see
+[Rate windows](backends.md#rate-windows). The chart says the window it used.
 
 ## High availability
 
 The [High availability](high-availability.md) page charts each group over its own period, one series per node so a
 chart reads across a failover. Follower lag and follower acknowledgement latency have one series per follower
 instead, joined across the leaders it followed, so a disaster-recovery copy far away does not blur the standby's. A
-chart split by `mode` or `reason` shows one node only. These are engine meters, read
-through the node's monitoring plugin (`monitoringInstanceId` when the engine sets one, else through its sessions).
+chart split by `mode` or `reason` shows one node only. These are engine meters, read through the node's monitoring
+plugin: `monitoringInstanceId` when the engine sets one, else its sessions'.
 
 - Latency: follower lag, current lag, follower acknowledgement latency, `SYNC` acknowledgement latency by mode, follower
   store write (only `SYNC_RECEIVED` sessions feed it). A timer reads as p99 when every node listing it publishes its
