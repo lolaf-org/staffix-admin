@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import org.springframework.util.StringUtils;
 
 /**
  * Calls the simulator's demo endpoint; a failure becomes the caller's SPI exception.
@@ -44,7 +45,7 @@ final class DemoClient {
                 .withTimeouts(settings.getTimeout(), settings.getTimeout())
                 .withRedirects(HttpRedirects.DONT_FOLLOW));
         this.client = builder.requestFactory(requestFactory).build();
-        this.baseUrl = URI.create(settings.getUrl().toString().replaceAll("/+$", ""));
+        this.baseUrl = URI.create(StringUtils.trimTrailingCharacter(settings.getUrl().toString(), '/'));
     }
 
     <E extends RuntimeException> JsonNode get(String path, Map<String, ?> query, BiFunction<String, Throwable, E> failure) {

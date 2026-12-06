@@ -44,6 +44,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.util.StringUtils;
 
 /**
  * Reads the FIX message logs staffix's OTLP logger sends to Loki. Its {@code fix.*} attributes arrive as structured
@@ -68,7 +69,7 @@ public class LokiLogsSource implements LogsSource {
             builder.defaultHeader("X-Scope-OrgID", properties.getTenant());
         }
         this.client = builder.requestFactory(requestFactory).build();
-        String url = properties.getUrl().toString().replaceAll("/+$", "");
+        String url = StringUtils.trimTrailingCharacter(properties.getUrl().toString(), '/');
         this.queryRangeUrl = URI.create(url + "/loki/api/v1/query_range");
         this.labelsUrl = URI.create(url + "/loki/api/v1/labels");
         String streamSelector = properties.getStreamSelector().strip();

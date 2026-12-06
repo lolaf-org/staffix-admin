@@ -56,7 +56,7 @@ import java.util.Objects;
 class YamlConsoleConfigStore implements ConsoleConfigStore {
 
     static final String FILE_NAME = "console.yaml";
-    static final Path SCHEMA = Path.of("config", "console.schema.json");
+    static final Path DEFAULT_SCHEMA = Path.of("config", "console.schema.json");
     private static final HexFormat HEX = HexFormat.of();
 
     private final Path file;
@@ -65,7 +65,7 @@ class YamlConsoleConfigStore implements ConsoleConfigStore {
     private final YAMLMapper mapper;
 
     YamlConsoleConfigStore(Path dataDir) {
-        this(dataDir, SCHEMA);
+        this(dataDir, DEFAULT_SCHEMA);
     }
 
     YamlConsoleConfigStore(Path dataDir, Path schema) {

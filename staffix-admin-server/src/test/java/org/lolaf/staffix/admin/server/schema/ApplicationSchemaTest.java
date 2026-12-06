@@ -68,6 +68,12 @@ class ApplicationSchemaTest {
                 .isEqualTo("Instead of master-key, see -Dkey and RolePrincipal.");
     }
 
+    @Test
+    void showsALinkWithALabelAsItsLabel() {
+        assertThat(ApplicationSchema.plain("Mapped to {@link a.b.RolePrincipal   a role principal}."))
+                .isEqualTo("Mapped to a role principal.");
+    }
+
     private static SchemaValidator validator() {
         try {
             ClassLoader classLoader = ApplicationSchemaTest.class.getClassLoader();

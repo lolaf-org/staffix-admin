@@ -40,7 +40,7 @@ class ApplicationSchema {
     private static final String PREFIX = "staffix.admin.";
     private static final SchemaNodes NODES = new SchemaNodes("\\$\\{[^}]+}");
     private static final Pattern CODE = Pattern.compile("\\{@code ([^}]*)}");
-    private static final Pattern LINK = Pattern.compile("\\{@link\\s+([^}\\s]+)(?:\\s+([^}]+))?}");
+    private static final Pattern LINK = Pattern.compile("\\{@link\\s+([^}\\s]+)(?:\\s+([^}\\s][^}]*))?}");
 
     /**
      * @param properties the {@code properties} of every {@code spring-configuration-metadata.json}

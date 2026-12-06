@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import org.springframework.util.StringUtils;
 
 /**
  * Searches the connection's index and tests the connection; a failure becomes the caller's SPI exception.
@@ -58,7 +59,7 @@ public final class ElasticsearchClient {
             builder.defaultHeaders(headers -> headers.setBasicAuth(connection.getUsername(), Objects.requireNonNullElse(connection.getPassword(), "")));
         }
         this.client = builder.requestFactory(requestFactory).build();
-        String url = connection.getUrl().toString().replaceAll("/+$", "");
+        String url = StringUtils.trimTrailingCharacter(connection.getUrl().toString(), '/');
         this.index = connection.getIndex();
         this.rootUrl = URI.create(url + "/");
         this.searchUrl = UriComponentsBuilder.fromUriString(url).pathSegment(index, "_search").encode().build().toUri();

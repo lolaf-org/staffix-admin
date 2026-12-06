@@ -25,6 +25,7 @@ import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 
 import java.net.URI;
+import org.springframework.util.StringUtils;
 
 @Slf4j
 @Component
@@ -40,7 +41,7 @@ class HttpEngineProbe implements EngineProbe {
     public boolean answersAs(URI baseUrl, String token, String engineId) {
         try {
             JsonNode info = client.get()
-                    .uri(URI.create(baseUrl.toString().replaceAll("/+$", "") + "/"))
+                    .uri(URI.create(StringUtils.trimTrailingCharacter(baseUrl.toString(), '/') + "/"))
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .retrieve()
                     .body(JsonNode.class);

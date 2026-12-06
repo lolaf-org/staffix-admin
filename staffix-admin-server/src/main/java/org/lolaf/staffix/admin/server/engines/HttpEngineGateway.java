@@ -71,6 +71,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.util.StringUtils;
 
 /**
  * Calls the engines' HTTP admin connectors, version {@value #API_VERSION} of their API, with the token each announced.
@@ -587,7 +588,7 @@ class HttpEngineGateway implements EngineGateway {
     }
 
     private static URI uri(URI baseUrl, List<String> path, @Nullable String query) {
-        StringBuilder uri = new StringBuilder(baseUrl.toString().replaceAll("/+$", "")).append('/').append(API_VERSION);
+        StringBuilder uri = new StringBuilder(StringUtils.trimTrailingCharacter(baseUrl.toString(), '/')).append('/').append(API_VERSION);
         path.forEach(segment -> uri.append('/').append(UriUtils.encodePathSegment(segment, StandardCharsets.UTF_8)));
         if (query != null) {
             uri.append('?').append(query);

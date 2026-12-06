@@ -45,6 +45,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.util.StringUtils;
 
 /**
  * Reads staffix's micrometer meters as Prometheus names them when they arrive through the OpenTelemetry collector
@@ -70,7 +71,7 @@ public class PrometheusMetricsSource implements MetricsSource {
                 .withTimeouts(properties.getTimeout(), properties.getTimeout())
                 .withRedirects(HttpRedirects.DONT_FOLLOW));
         this.client = builder.requestFactory(requestFactory).build();
-        String url = properties.getUrl().toString().replaceAll("/+$", "");
+        String url = StringUtils.trimTrailingCharacter(properties.getUrl().toString(), '/');
         this.queryRangeUrl = URI.create(url + "/api/v1/query_range");
         this.buildInfoUrl = URI.create(url + "/api/v1/status/buildinfo");
         this.timerUnitsPerSecond = properties.getTimerBaseUnit().convert(1, TimeUnit.SECONDS);

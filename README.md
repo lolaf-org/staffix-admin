@@ -2,6 +2,7 @@
 
 [![build](https://github.com/lolaf-org/staffix-admin/actions/workflows/build.yml/badge.svg)](https://github.com/lolaf-org/staffix-admin/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/org.lolaf.staffix.admin/staffix-admin-connector-spi)](https://central.sonatype.com/artifact/org.lolaf.staffix.admin/staffix-admin-connector-spi)
+[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=lolaf-org_staffix-admin&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=lolaf-org_staffix-admin)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE.txt)
 [![Documentation](https://img.shields.io/badge/docs-staffix--admin.lolaf.org-blue.svg)](https://staffix-admin.lolaf.org/)
 

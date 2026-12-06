@@ -35,6 +35,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
+import org.springframework.util.StringUtils;
 
 /**
  * Runs SQL through ClickHouse's HTTP interface, one JSON object per row, and tests the connection; a failure becomes
@@ -61,7 +62,7 @@ public final class ClickHouseClient {
             builder.defaultHeader(KEY, connection.getPassword());
         }
         this.client = builder.requestFactory(requestFactory).build();
-        this.rootUrl = connection.getUrl().toString().replaceAll("/+$", "") + "/";
+        this.rootUrl = StringUtils.trimTrailingCharacter(connection.getUrl().toString(), '/') + "/";
         this.database = connection.getDatabase();
         this.jsonMapper = jsonMapper;
         this.failure = failure;
