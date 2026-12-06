@@ -30,7 +30,7 @@ builds from it:
 docker build -t staffix-admin staffix-admin-dist
 ```
 
-Every source file carries the Apache license header of `HEADER.txt`; the build fails without it, and
+Every source file carries the Apache license header; the build fails without it, and
 `./mvnw license:format` adds it.
 
 ## API contract

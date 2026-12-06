@@ -13,6 +13,7 @@
     <description>SPI for where the admin console keeps its connectors and the engines linked to them</description>
 
     <properties>
+        <automatic.module.name>org.lolaf.staffix.admin.store</automatic.module.name>
         <delombok.skip>false</delombok.skip>
         <maven.javadoc.skip>false</maven.javadoc.skip>
         <maven.source.skip>false</maven.source.skip>
