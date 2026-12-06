@@ -13,6 +13,7 @@
     <description>SPI for the metrics backends (Prometheus, ...) queried by the admin console</description>
 
     <properties>
+        <automatic.module.name>org.lolaf.staffix.admin.metrics</automatic.module.name>
         <delombok.skip>false</delombok.skip>
         <maven.javadoc.skip>false</maven.javadoc.skip>
         <maven.source.skip>false</maven.source.skip>

@@ -169,10 +169,6 @@
                         </configuration>
                     </execution>
                     <execution>
-                        <id>repackage</id>
-                        <phase>none</phase>
-                    </execution>
-                    <execution>
                         <id>stop-after-openapi</id>
                         <goals>
                             <goal>stop</goal>
