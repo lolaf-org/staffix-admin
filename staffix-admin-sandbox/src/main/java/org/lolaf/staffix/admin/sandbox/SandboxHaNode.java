@@ -74,11 +74,12 @@ public class SandboxHaNode {
         String engineId = PAIR + "-" + nodeId;
         Path directory = Path.of("target", "ha", engineId);
         boolean firstStart = !Files.exists(directory);
-        Path queueDirectory = Files.createDirectories(directory.resolve("async-store"));
 
         SandboxSettings settings = SandboxSettings.fromSystemProperties();
         ScheduledExecutorService traffic = Executors.newScheduledThreadPool(1);
         SandboxDatabase database = new SandboxDatabase(settings, "venue_y_" + nodeId, firstStart);
+        // only once the tables exist, or a start that cannot reach Postgres makes the next one skip creating them
+        Path queueDirectory = Files.createDirectories(directory.resolve("async-store"));
         SandboxEngine engine = new SandboxEngine(engineId, settings)
                 .messagesStore(AsyncMessagesStoreSettings.builder()
                         .asyncStoreSettings(AsyncStoreSettings.builder()
