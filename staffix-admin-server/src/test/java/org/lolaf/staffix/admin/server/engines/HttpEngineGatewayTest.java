@@ -608,6 +608,19 @@ class HttpEngineGatewayTest {
         assertThat(gateway.listGroups("alpha-engine")).isNotEmpty();
     }
 
+    @Test
+    void aReannouncedEngineIsCalledAgainRatherThanTakenForOneThatDidNotAnswer() {
+        hangs("GET ha");
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine")).isInstanceOf(GatewayException.class);
+        hanging.clear();
+        takes.clear();
+
+        announce("restarted-token", connector.getAddress().getPort());
+
+        assertThatThrownBy(() -> gateway.getHa("alpha-engine"))
+                .isInstanceOfSatisfying(GatewayException.class, e -> assertThat(e.getBody().getDetail()).contains("refused its token"));
+    }
+
     private void hangs(String request) {
         hanging.add(request);
         takes.put(request, REQUEST_TIMEOUT);

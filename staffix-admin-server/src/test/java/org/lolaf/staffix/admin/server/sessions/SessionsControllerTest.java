@@ -94,9 +94,9 @@ class SessionsControllerTest {
         mockMvc.perform(post(ACME_TRADING + "/probes/unknown/clear").with(csrf())).andExpect(status().isNotFound());
 
         verify(auditSink).record(argThat(entry -> entry.getOperation().equals("clear alert large-order")
-                && entry.getOutcome() == AuditOutcome.OK && "acme".equals(entry.getGroup())));
+                && AuditOutcome.OK.equals(entry.getOutcome()) && "acme".equals(entry.getGroup())));
         verify(auditSink).record(argThat(entry -> entry.getOperation().equals("clear alert session-down")
-                && entry.getOutcome() == AuditOutcome.FAILED));
+                && AuditOutcome.FAILED.equals(entry.getOutcome())));
     }
 
     @Test

@@ -272,9 +272,6 @@ export function useLogout(ref: SessionRef) {
   return useEngineMutation(ref.engineId, () => call(api.POST(`${SESSION}/logout`, sessionPath(ref))), 'Logout requested')
 }
 
-/**
- * The engine clears the alert at its next evaluation tick, so the refreshed lists may show it until the next poll.
- */
 const COMPONENT_PROBES = '/api/engines/{engineId}/components/{component}/probes'
 
 /**
@@ -306,6 +303,9 @@ export function useClearComponentAlert(engineId: string, component: string) {
   })
 }
 
+/**
+ * The engine clears the alert at its next evaluation tick, so the refreshed lists may show it until the next poll.
+ */
 export function useClearAlert(ref: SessionRef) {
   const queryClient = useQueryClient()
   const { message } = App.useApp()

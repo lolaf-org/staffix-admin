@@ -38,9 +38,15 @@ final class QuoteRoundTrips {
     static final String RECEIVED_COUNTER = "quotes.received";
     static final String LAST_MID_GAUGE = "quote.last.mid";
 
-    private final Map<String, Long> sentAt = new ConcurrentHashMap<>();
-    private Timer roundTrip = Timer.VoidTimer.getInstance();
-    private Counter received = Counter.VoidCounter.getInstance();
+    private final Map<String, Long> sentAt;
+    private volatile Timer roundTrip;
+    private volatile Counter received;
+
+    QuoteRoundTrips() {
+        this.sentAt = new ConcurrentHashMap<>();
+        this.roundTrip = Timer.VoidTimer.getInstance();
+        this.received = Counter.VoidCounter.getInstance();
+    }
 
     void onSessionCreated(FixSession session) {
         Map<String, String> venue = Map.of("venue", session.getFixSessionId().getGroup());

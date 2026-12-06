@@ -121,7 +121,7 @@ public class MetricsController {
         MetricQuery.MetricQueryBuilder query = MetricQuery.builder()
                 .meter(meter)
                 .statistic(statistic)
-                .quantile(statistic == MetricStatistic.QUANTILE ? quantile : null)
+                .quantile(MetricStatistic.QUANTILE.equals(statistic) ? quantile : null)
                 .splitBy(Objects.requireNonNullElse(splitBy, List.of()))
                 .gaugeUnit(gaugeUnit);
         if (RECORDED_DIRECTION.containsKey(meter)) {
@@ -220,7 +220,7 @@ public class MetricsController {
      * highest is kept, an upper bound of the true one.
      */
     private static List<MetricSeries> combineSameLabels(List<MetricSeries> series, MetricStatistic statistic) {
-        DoubleBinaryOperator combine = statistic == MetricStatistic.RATE || statistic == MetricStatistic.COUNTER_RATE ? Double::sum : Math::max;
+        DoubleBinaryOperator combine = MetricStatistic.RATE.equals(statistic) || MetricStatistic.COUNTER_RATE.equals(statistic) ? Double::sum : Math::max;
         Map<Map<String, String>, List<MetricSeries>> byLabels = new LinkedHashMap<>();
         series.forEach(one -> byLabels.computeIfAbsent(one.getLabels(), labels -> new ArrayList<>()).add(one));
         return byLabels.entrySet().stream()

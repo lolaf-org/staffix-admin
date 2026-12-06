@@ -91,10 +91,10 @@ class HttpEngineGateway implements EngineGateway {
     private final SslBundles sslBundles;
     private final RestClient.Builder clientBuilder;
     private final RestClient client;
-    private final Map<Duration, RestClient> clientsByReadTimeout = new ConcurrentHashMap<>();
+    private final Map<Duration, RestClient> clientsByReadTimeout;
     private final JsonMapper jsonMapper;
     private final Clock clock;
-    private final Map<String, CachedStatus> statuses = new ConcurrentHashMap<>();
+    private final Map<String, CachedStatus> statuses;
 
     HttpEngineGateway(EngineRegistry registry, AdminProperties properties, SslBundles sslBundles, RestClient.Builder builder,
                       JsonMapper jsonMapper, Clock clock) {
@@ -105,6 +105,8 @@ class HttpEngineGateway implements EngineGateway {
         this.sslBundles = sslBundles;
         this.clientBuilder = builder;
         this.client = builder.clone().requestFactory(EngineRequestFactory.create(properties, sslBundles)).build();
+        this.clientsByReadTimeout = new ConcurrentHashMap<>();
+        this.statuses = new ConcurrentHashMap<>();
     }
 
     @Override
@@ -280,15 +282,12 @@ class HttpEngineGateway implements EngineGateway {
                 .collect(Collectors.toSet());
         return Stream.concat(
                         sessions.stream().flatMap(session -> session.alerts().stream()).map(alert -> EngineAlerts.activeAlert(engineId, alert, true)),
-                        otherAlerts(engineId, listed))
+                        alertsOutsideListedSessions(engineId, listed))
                 .sorted(ActiveAlert.WORST_FIRST)
                 .toList();
     }
 
-    /**
-     * Those of its components, and of the sessions it stores without running them, as a follower does.
-     */
-    private Stream<ActiveAlert> otherAlerts(String engineId, Set<List<String>> listed) {
+    private Stream<ActiveAlert> alertsOutsideListedSessions(String engineId, Set<List<String>> listed) {
         CachedStatus cached = statuses.get(engineId);
         synchronized (cached) {
             return cached.alerts.stream()
@@ -336,6 +335,9 @@ class HttpEngineGateway implements EngineGateway {
         CachedStatus cached = cached(engineId);
         synchronized (cached) {
             FreshRead<List<SessionProbe>> probes = refreshed(cached, cached.componentProbes.get(component), () -> readComponentProbes(engineId, component));
+            // the component is a path variable any reader may send: names read no more must not pile up
+            Instant now = clock.instant();
+            cached.componentProbes.values().removeIf(read -> !now.isBefore(read.freshUntil()));
             cached.componentProbes.put(component, probes);
             return probes.get();
         }
@@ -418,7 +420,12 @@ class HttpEngineGateway implements EngineGateway {
     }
 
     private CachedStatus cached(String engineId) {
-        return statuses.computeIfAbsent(engineId, id -> new CachedStatus());
+        RegisteredEngine engine = registry.get(engineId);
+        CachedStatus cached = statuses.computeIfAbsent(engineId, id -> new CachedStatus());
+        synchronized (cached) {
+            cached.followRegistration(engine);
+        }
+        return cached;
     }
 
     private <T> FreshRead<T> refreshed(CachedStatus cached, @Nullable FreshRead<T> last, Supplier<T> read) {
@@ -442,13 +449,11 @@ class HttpEngineGateway implements EngineGateway {
     }
 
     private List<EngineSession> sessions(String engineId) {
-        RegisteredEngine engine = registry.get(engineId);
-        CachedStatus cached = statuses.computeIfAbsent(engineId, id -> new CachedStatus());
+        CachedStatus cached = cached(engineId);
         synchronized (cached) {
             Instant now = clock.instant();
-            if (!cached.isFresh(engine, now)) {
+            if (!cached.isFresh(now)) {
                 cached.failIfUnanswered(now);
-                cached.engine = engine;
                 try {
                     ConnectorStatus status = call(engineId, HttpMethod.GET, List.of("status"), null, ConnectorStatus.class);
                     if (cached.described == null || !cached.described.getVersion().equals(status.getSessionsVersion())) {
@@ -526,11 +531,7 @@ class HttpEngineGateway implements EngineGateway {
         CachedStatus cached = statuses.get(engineId);
         if (cached != null) {
             synchronized (cached) {
-                cached.freshUntil = null;
-                cached.unanswered = null;
-                cached.ha = null;
-                cached.haSessions = null;
-                cached.componentProbes.clear();
+                cached.markStale();
             }
         }
     }
@@ -689,11 +690,36 @@ class HttpEngineGateway implements EngineGateway {
         @Nullable GatewayException failure;
         @Nullable FreshRead<Void> unanswered;
         @Nullable Long alertsVersion;
-        List<ConnectorAlerts.Alert> alerts = List.of();
-        final Map<List<String>, CachedProbes> probes = new HashMap<>();
+        List<ConnectorAlerts.Alert> alerts;
+        final Map<List<String>, CachedProbes> probes;
         @Nullable FreshRead<Optional<HaStatus>> ha;
         @Nullable FreshRead<List<HaSession>> haSessions;
-        final Map<String, FreshRead<List<SessionProbe>>> componentProbes = new HashMap<>();
+        final Map<String, FreshRead<List<SessionProbe>>> componentProbes;
+
+        CachedStatus() {
+            this.alerts = List.of();
+            this.probes = new HashMap<>();
+            this.componentProbes = new HashMap<>();
+        }
+
+        /**
+         * An engine announcing itself again has restarted or moved: what was read from, or failed on, the previous one
+         * no longer holds.
+         */
+        void followRegistration(RegisteredEngine current) {
+            if (engine != null && !(engine.getBaseUrl().equals(current.getBaseUrl()) && engine.getToken().equals(current.getToken()))) {
+                markStale();
+            }
+            engine = current;
+        }
+
+        void markStale() {
+            freshUntil = null;
+            unanswered = null;
+            ha = null;
+            haSessions = null;
+            componentProbes.clear();
+        }
 
         void failIfUnanswered(Instant now) {
             if (unanswered != null && now.isBefore(unanswered.freshUntil())) {
@@ -707,9 +733,8 @@ class HttpEngineGateway implements EngineGateway {
             }
         }
 
-        boolean isFresh(RegisteredEngine current, Instant now) {
-            return engine != null && freshUntil != null && now.isBefore(freshUntil)
-                    && engine.getBaseUrl().equals(current.getBaseUrl()) && engine.getToken().equals(current.getToken());
+        boolean isFresh(Instant now) {
+            return freshUntil != null && now.isBefore(freshUntil);
         }
     }
 }

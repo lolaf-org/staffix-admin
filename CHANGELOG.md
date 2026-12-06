@@ -14,7 +14,7 @@ between releases. A section is written when the version it belongs to is being c
 carries the right number and date the first time and the workflow's check has exactly one heading it
 could mean.
 
-## [0.9.1] - WIP
+## [0.9.1] - 2026-12-06
 
 ### Added
 
@@ -121,4 +121,5 @@ or later with its HTTP admin API.
   into `plugins/`. The interfaces they implement are on Maven Central, as `org.lolaf.staffix.admin:staffix-admin-*-spi`,
   with sources and javadoc.
 
+[0.9.1]: https://github.com/lolaf-org/staffix-admin/releases/tag/v0.9.1
 [0.9.0]: https://github.com/lolaf-org/staffix-admin/releases/tag/v0.9.0

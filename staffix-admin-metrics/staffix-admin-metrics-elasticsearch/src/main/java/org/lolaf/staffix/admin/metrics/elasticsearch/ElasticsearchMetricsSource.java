@@ -89,8 +89,9 @@ public class ElasticsearchMetricsSource implements MetricsSource {
         double timerUnitsPerSecond = timerUnitsPerSecond(query);
         return search(query, field, switch (query.getStatistic()) {
             // a counter's documents hold its running total: each series' increase between buckets, the bucket before
-            // the window read only to compare the first one with
-            case COUNTER_RATE -> new Statistic(step, stepsPerWindow + 1, window,
+            // the window read only to compare the first one with, and a window before the range so a series exporting
+            // less often than every step has a total there to compare with
+            case COUNTER_RATE -> new Statistic(step, stepsPerWindow + 1, stepsPerWindow, window,
                     Map.of(IDS, Map.of("terms", Map.of("field", "_tsid", "size", MAX_SPLIT_VALUES), "aggs", Map.of(
                             TOTAL, Map.of("max", Map.of("field", field)),
                             STARTED, Map.of("max", Map.of("field", "start_timestamp"))))),
@@ -162,7 +163,8 @@ public class ElasticsearchMetricsSource implements MetricsSource {
      */
     private List<MetricSeries> search(MetricQuery query, String field, Statistic statistic) {
         long intervalMillis = statistic.interval().toMillis();
-        long start = Math.floorDiv(query.getFrom().minus(statistic.interval().multipliedBy(statistic.bucketsPerPoint())).toEpochMilli(), intervalMillis) * intervalMillis;
+        long start = Math.floorDiv(query.getFrom().minus(statistic.interval().multipliedBy(statistic.bucketsPerPoint() + statistic.lookBackBuckets()))
+                .toEpochMilli(), intervalMillis) * intervalMillis;
         Map<String, Object> histogram = new LinkedHashMap<>();
         histogram.put("field", TIMESTAMP);
         histogram.put("fixed_interval", intervalMillis + "ms");
@@ -230,10 +232,6 @@ public class ElasticsearchMetricsSource implements MetricsSource {
         return builder.build();
     }
 
-    /**
-     * A series' first bucket counts its whole total only if it started within the buckets read; a lower total than
-     * the previous bucket's is the engine restarting.
-     */
     private static List<Bucket> increases(List<Bucket> buckets) {
         double readFrom = buckets.isEmpty() ? 0 : buckets.getFirst().start().toEpochMilli();
         Map<String, Double> lastTotals = new HashMap<>();
@@ -244,9 +242,11 @@ public class ElasticsearchMetricsSource implements MetricsSource {
                 double total = series.path(TOTAL).path(VALUE).asDouble();
                 Double previous = lastTotals.put(series.path("key").asString(), total);
                 if (previous == null) {
-                    increase += series.path(STARTED).path(VALUE).asDouble() >= readFrom ? total : 0;
+                    boolean startedWithinRead = series.path(STARTED).path(VALUE).asDouble() >= readFrom;
+                    increase += startedWithinRead ? total : 0;
                 } else {
-                    increase += total >= previous ? total - previous : total;
+                    boolean engineRestarted = total < previous;
+                    increase += engineRestarted ? total : total - previous;
                 }
             }
             ObjectNode aggregations = JsonNodeFactory.instance.objectNode();
@@ -268,14 +268,14 @@ public class ElasticsearchMetricsSource implements MetricsSource {
 
     /**
      * How a statistic reads its buckets: each point reduces {@code bucketsPerPoint} buckets of {@code interval}, whose
-     * aggregations are {@code aggregations}, once {@code preparation} has gone over a series' buckets;
-     * {@code rateWindow} is what the series report, null for no rate.
+     * aggregations are {@code aggregations}, once {@code preparation} has gone over a series' buckets, which start
+     * {@code lookBackBuckets} before the first point's; {@code rateWindow} is what the series report, null for no rate.
      */
-    private record Statistic(Duration interval, int bucketsPerPoint, @Nullable Duration rateWindow,
+    private record Statistic(Duration interval, int bucketsPerPoint, int lookBackBuckets, @Nullable Duration rateWindow,
                              Map<String, Object> aggregations, Reducer reducer, UnaryOperator<List<Bucket>> preparation) {
 
         Statistic(Duration interval, int bucketsPerPoint, @Nullable Duration rateWindow, Map<String, Object> aggregations, Reducer reducer) {
-            this(interval, bucketsPerPoint, rateWindow, aggregations, reducer, UnaryOperator.identity());
+            this(interval, bucketsPerPoint, 0, rateWindow, aggregations, reducer, UnaryOperator.identity());
         }
     }
 

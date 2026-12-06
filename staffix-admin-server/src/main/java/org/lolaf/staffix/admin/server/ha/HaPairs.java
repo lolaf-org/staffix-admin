@@ -15,7 +15,6 @@
  */
 package org.lolaf.staffix.admin.server.ha;
 
-import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.lolaf.staffix.admin.server.engines.Engine;
 import org.lolaf.staffix.admin.server.engines.EngineGateway;
@@ -35,7 +34,6 @@ import java.util.stream.Stream;
  * Groups the registered engines into pairs. Engines without high availability are left out.
  */
 @Component
-@RequiredArgsConstructor
 public class HaPairs {
 
     private final EngineRegistry registry;
@@ -44,7 +42,13 @@ public class HaPairs {
      * A node that stopped answering names no pair, yet it is the one the operator looks for after a failover. Lost when
      * the console restarts: such a node shows again once it answers.
      */
-    private final Map<String, String> lastPairNames = new ConcurrentHashMap<>();
+    private final Map<String, String> lastPairNames;
+
+    public HaPairs(EngineRegistry registry, EngineGateway gateway) {
+        this.registry = registry;
+        this.gateway = gateway;
+        this.lastPairNames = new ConcurrentHashMap<>();
+    }
 
     public List<HaPair> list() {
         Map<String, HaPair.HaPairBuilder> named = new TreeMap<>();

@@ -144,9 +144,9 @@ final class SimulatedProbes {
      */
     List<ProbeState> tick(long tick, FixSessionStatus status, Instant now) {
         lastTick = tick;
-        downTicks = status == FixSessionStatus.LOGGED_OUT_INSIDE_SESSION_TIME ? downTicks + 1 : 0;
+        downTicks = FixSessionStatus.LOGGED_OUT_INSIDE_SESSION_TIME.equals(status) ? downTicks + 1 : 0;
         List<ProbeState> transitions = new ArrayList<>();
-        boolean loggedIn = status == FixSessionStatus.LOGGED_IN;
+        boolean loggedIn = FixSessionStatus.LOGGED_IN.equals(status);
         for (Probe probe : probes) {
             if (probe.definition.isOnlyWhileActive() && !loggedIn) {
                 if (probe.suspend()) {

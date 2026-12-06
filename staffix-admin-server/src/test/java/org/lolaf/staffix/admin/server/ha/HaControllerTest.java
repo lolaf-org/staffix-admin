@@ -67,7 +67,7 @@ class HaControllerTest {
                 .andExpect(jsonPath("$.outcome").value("NO_FOLLOWER_IN_SYNC"));
 
         verify(auditSink).record(argThat(entry -> entry.getOperation().equals("switchover: NO_FOLLOWER_IN_SYNC")
-                && "geneva-a".equals(entry.getEngineId()) && entry.getOutcome() == AuditOutcome.OK));
+                && "geneva-a".equals(entry.getEngineId()) && AuditOutcome.OK.equals(entry.getOutcome())));
     }
 
     @Test
@@ -88,7 +88,7 @@ class HaControllerTest {
         mockMvc.perform(post(ENGINE + "/switchover").with(csrf())).andExpect(status().isConflict());
 
         verify(auditSink).record(argThat(entry -> entry.getOperation().equals("switchover")
-                && entry.getOutcome() == AuditOutcome.FAILED));
+                && AuditOutcome.FAILED.equals(entry.getOutcome())));
     }
 
     @Test

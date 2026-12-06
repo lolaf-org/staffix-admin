@@ -138,7 +138,7 @@ class ElasticsearchMetricsSourceTest {
                 .build());
 
         JsonNode histogram = search.path("aggs").path("split").path("aggs").path("series");
-        assertThat(histogram.path("date_histogram").path("extended_bounds").path("min").asLong()).isEqualTo(FROM_MILLIS - 15_000);
+        assertThat(histogram.path("date_histogram").path("extended_bounds").path("min").asLong()).isEqualTo(FROM_MILLIS - 25_000);
         assertThat(histogram.path("aggs").path("ids").path("terms").path("field").asString()).isEqualTo("_tsid");
         assertThat(histogram.path("aggs").path("ids").path("aggs").path("total").path("max").path("field").asString())
                 .isEqualTo("metrics.quotes.received");
@@ -147,6 +147,37 @@ class ElasticsearchMetricsSourceTest {
                 .point(new MetricPoint(FROM, 2.5))
                 .point(new MetricPoint(FROM.plusSeconds(5), 3.5))
                 .point(new MetricPoint(FROM.plusSeconds(10), 3.3))
+                .rateWindow(Duration.ofSeconds(10))
+                .build());
+    }
+
+    @Test
+    void ratesACounterExportingLessOftenThanEveryStepFromItsTotalBeforeTheFirstWindow() {
+        long started = FROM_MILLIS - 60_000;
+        String empty = "{\"doc_count\":0,\"ids\":{\"buckets\":[]}}";
+        response = "{\"aggregations\":{\"split\":{\"buckets\":[" + split("venue-x", buckets(-25, 5,
+                empty,
+                totals(1, "a", 10, started),
+                empty,
+                totals(1, "a", 20, started),
+                empty,
+                totals(1, "a", 30, started),
+                empty)) + "]}}}";
+
+        List<MetricSeries> series = source(TimeUnit.MILLISECONDS).query(MetricQuery.builder()
+                .engineId("alpha-bank")
+                .meter("quotes.received")
+                .statistic(MetricStatistic.COUNTER_RATE)
+                .splitBy("venue")
+                .from(FROM)
+                .to(FROM.plusSeconds(10))
+                .step(Duration.ofSeconds(5))
+                .build());
+
+        assertThat(series).containsExactly(MetricSeries.builder()
+                .label("venue", "venue-x")
+                .point(new MetricPoint(FROM, 1))
+                .point(new MetricPoint(FROM.plusSeconds(5), 1))
                 .rateWindow(Duration.ofSeconds(10))
                 .build());
     }

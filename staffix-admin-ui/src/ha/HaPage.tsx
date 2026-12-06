@@ -340,7 +340,8 @@ function NodeActions({ pair, node, leads }: { pair: HaPair; node: HaNode; leads:
   const choices = leads ? switchoverChoices(pair, node) : []
   const anyReady = choices.some((choice) => !choice.unavailable)
   const syncFollowerReady = choices.some((choice) => choice.syncFollower && !choice.unavailable)
-  const chosen = successor ?? (syncFollowerReady ? undefined : choices.find((choice) => !choice.unavailable)?.node.status?.nodeId)
+  const pickedReady = choices.some((choice) => choiceId(choice) === successor && !choice.unavailable)
+  const chosen = (pickedReady ? successor : undefined) ?? (syncFollowerReady ? undefined : choices.find((choice) => !choice.unavailable)?.node.status?.nodeId)
   return (
     <Flex gap={6}>
       {leads && (
@@ -385,6 +386,10 @@ function NodeActions({ pair, node, leads }: { pair: HaPair; node: HaNode; leads:
   )
 }
 
+function choiceId(choice: SwitchoverChoice): string {
+  return choice.node.status?.nodeId ?? choice.node.engineId
+}
+
 /**
  * Left alone, the engine picks the most caught up sync follower; the operator may name any follower ready instead.
  */
@@ -408,7 +413,7 @@ function SwitchoverConfirm({ from, choices, successor, onSuccessor }: {
         onChange={(event) => onSuccessor(event.target.value || undefined)}
         options={[
           { value: '', label: best ? `the most caught up sync follower, ${best.node.engineId} now` : 'the most caught up sync follower, none ready now', disabled: !best },
-          ...choices.map((choice) => ({ value: choice.node.status?.nodeId ?? choice.node.engineId, label: label(choice), disabled: choice.unavailable != null })),
+          ...choices.map((choice) => ({ value: choiceId(choice), label: label(choice), disabled: choice.unavailable != null })),
         ]}
       />
     </Flex>

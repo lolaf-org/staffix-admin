@@ -69,19 +69,19 @@ final class SimulatedHaPair {
     private final Node disasterRecovery;
     private int tick;
     private int resyncTicks;
-    private long epoch = 1;
+    private long epoch;
     /**
      * Null while nobody leads, during a failover.
      */
     @Nullable
     private Node leader;
     private Node lastLeader;
-    private Instant roleSince = Instant.now();
-    private final Instant started = roleSince;
+    private Instant roleSince;
+    private final Instant started;
     /**
      * Who led from each instant, null while nobody did, so the meters read back what happened.
      */
-    private final TreeMap<Instant, @Nullable Node> leaders = new TreeMap<>();
+    private final TreeMap<Instant, @Nullable Node> leaders;
     /**
      * The leadership's log written so far, and where the standby and the disaster-recovery copy stand in it.
      */
@@ -96,6 +96,10 @@ final class SimulatedHaPair {
         disasterRecovery.electable = false;
         this.standbyApplied = -1;
         this.disasterRecoveryApplied = -1;
+        this.epoch = 1;
+        this.roleSince = Instant.now();
+        this.started = roleSince;
+        this.leaders = new TreeMap<>();
         leader = nodes[0];
         lastLeader = nodes[0];
         leaders.put(Instant.EPOCH, nodes[0]);
@@ -335,7 +339,7 @@ final class SimulatedHaPair {
         public List<HaSessionStatus> getSessionStatuses() {
             synchronized (SimulatedHaPair.this) {
                 return engine.runningConfigs().stream()
-                        .filter(session -> mode(session.name()) != ReplicationMode.NONE)
+                        .filter(session -> !ReplicationMode.NONE.equals(mode(session.name())))
                         .map(this::sessionStatus)
                         .toList();
             }
