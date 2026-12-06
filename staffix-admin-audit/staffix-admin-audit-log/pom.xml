@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.lolaf.staffix.admin</groupId>
         <artifactId>staffix-admin-audit</artifactId>
-        <version>0.9.1</version>
+        <version>0.9.2-SNAPSHOT</version>
     </parent>
 
     <artifactId>staffix-admin-audit-log</artifactId>
