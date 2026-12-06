@@ -13,11 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Card, Col, Collapse, Flex, Form, Input, InputNumber, Row, Select, Space, Switch, Tag, Tooltip } from 'antd'
+import { Button, Card, Col, Collapse, Flex, Form, Input, InputNumber, Row, Select, Space, Switch, Tag, TimePicker, Tooltip } from 'antd'
 import { DeleteOutlined, PlusOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 import type { ReactNode } from 'react'
+import dayjs from 'dayjs'
+import customParseFormat from 'dayjs/plugin/customParseFormat'
 import { DURATION_UNITS, type DurationUnit, formatDuration, parseDuration } from './duration'
 import { editableProperties, getAt, humanize, kindOf, resolve, setAt, type JsonObject, type JsonSchema, type JsonValue } from './schema'
+
+dayjs.extend(customParseFormat)
 
 /**
  * Replaces the editor of one top-level field, for a field the schema cannot say enough about (secrets, read-only
@@ -140,7 +144,8 @@ interface EditorProps {
 
 function FieldEditor({ path, node, root, value, onChange }: EditorProps) {
   const placeholder = node.default !== undefined ? display(node.default) : undefined
-  switch (kindOf(node)) {
+  const kind = kindOf(node, path[path.length - 1])
+  switch (kind) {
     case 'boolean':
       return <Switch checked={(value ?? node.default ?? false) as boolean} onChange={onChange} />
     case 'enum':
@@ -158,7 +163,7 @@ function FieldEditor({ path, node, root, value, onChange }: EditorProps) {
       return (
         <InputNumber
           style={{ width: '100%' }}
-          precision={kindOf(node) === 'integer' ? 0 : undefined}
+          precision={kind === 'integer' ? 0 : undefined}
           value={value as number | undefined}
           placeholder={placeholder}
           onChange={(next) => onChange(next ?? undefined)}
@@ -166,6 +171,10 @@ function FieldEditor({ path, node, root, value, onChange }: EditorProps) {
       )
     case 'duration':
       return <DurationEditor value={value as string | undefined} placeholder={placeholder} onChange={onChange} />
+    case 'localTime':
+      return <LocalTimeEditor value={value as string | undefined} placeholder={placeholder} onChange={onChange} />
+    case 'timeZone':
+      return <TimeZoneEditor value={value as string | undefined} placeholder={placeholder} onChange={onChange} />
     case 'stringList':
       return (
         <Select
@@ -214,6 +223,48 @@ function DurationEditor({ value, placeholder, onChange }: { value?: string; plac
         options={DURATION_UNITS.map((u) => ({ value: u.value, label: u.label }))}
       />
     </Space.Compact>
+  )
+}
+
+const LOCAL_TIME_FORMATS = ['HH:mm:ss.SSS', 'HH:mm:ss', 'HH:mm']
+
+/**
+ * Writes the time picked as `HH:mm:ss`; a value with more precision than the picker shows is kept until another time
+ * is picked.
+ */
+function LocalTimeEditor({ value, placeholder, onChange }: { value?: string; placeholder?: string; onChange: (value: string | undefined) => void }) {
+  const parsed = value ? dayjs(value.replace(/\.(\d{1,3})\d*$/, (_, millis: string) => `.${millis.padEnd(3, '0')}`), LOCAL_TIME_FORMATS, true) : undefined
+  if (value && !parsed?.isValid()) {
+    return <Input allowClear status="error" value={value} onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value)} />
+  }
+  return (
+    <TimePicker
+      style={{ width: '100%' }}
+      format="HH:mm:ss"
+      needConfirm={false}
+      value={parsed}
+      placeholder={placeholder}
+      onChange={(time) => onChange(time ? time.format('HH:mm:ss') : undefined)}
+    />
+  )
+}
+
+const TIME_ZONES = Intl.supportedValuesOf('timeZone')
+
+/**
+ * The browser's IANA zones, plus the current value: Java also knows ids such as GMT or EST.
+ */
+function TimeZoneEditor({ value, placeholder, onChange }: { value?: string; placeholder?: string; onChange: (value: string | undefined) => void }) {
+  const zones = value && !TIME_ZONES.includes(value) ? [value, ...TIME_ZONES] : TIME_ZONES
+  return (
+    <Select
+      allowClear
+      showSearch
+      value={value}
+      placeholder={placeholder ?? 'The engine\'s own zone'}
+      onChange={(next) => onChange(next ?? undefined)}
+      options={zones.map((zone) => ({ value: zone, label: zone }))}
+    />
   )
 }
 

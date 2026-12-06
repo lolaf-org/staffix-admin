@@ -48,7 +48,7 @@ function sortedKeys(_key: string, value: unknown) {
   return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
 }
 
-export type FieldKind = 'object' | 'map' | 'objectList' | 'stringList' | 'enum' | 'boolean' | 'integer' | 'number' | 'duration' | 'string'
+export type FieldKind = 'object' | 'map' | 'objectList' | 'stringList' | 'enum' | 'boolean' | 'integer' | 'number' | 'duration' | 'localTime' | 'timeZone' | 'string'
 
 export function resolve(node: JsonSchema, root: JsonSchema): JsonSchema {
   if (!node.$ref) return node
@@ -56,7 +56,11 @@ export function resolve(node: JsonSchema, root: JsonSchema): JsonSchema {
   return root.$defs?.[name] ?? {}
 }
 
-export function kindOf(node: JsonSchema): FieldKind {
+/**
+ * A field's name is needed only to tell a time of day or a zone on engines before staffix 0.9.3, whose schema gives no
+ * format.
+ */
+export function kindOf(node: JsonSchema, name?: string): FieldKind {
   if (node.enum) return 'enum'
   switch (node.type) {
     case 'object':
@@ -70,7 +74,9 @@ export function kindOf(node: JsonSchema): FieldKind {
     case 'number':
       return 'number'
     default:
-      return node.format === 'duration' ? 'duration' : 'string'
+      if (node.format === 'duration') return 'duration'
+      if (node.format === 'time-zone' || name === 'timeZone') return 'timeZone'
+      return node.format === 'local-time' || name?.endsWith('Time') ? 'localTime' : 'string'
   }
 }
 

@@ -57,6 +57,8 @@ could mean.
   orchestrators.
 - **Settings saved but not yet in use are marked** on the session's box, its status and its settings: a logged-on
   session whose settings were saved without a restart runs on its previous ones until it next connects.
+- **Session times and time zone are picked rather than typed**: a session's start, end and sequence reset times
+  with a time picker, its time zone from a searchable list.
 
 ### Changed
 
