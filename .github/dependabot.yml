@@ -25,19 +25,8 @@ updates:
     groups:
       maven-plugins:
         patterns:
-          - "org.apache.maven.plugins:*"
-          - "org.codehaus.mojo:*"
-          - "org.sonatype.central:*"
           - "org.springdoc:*"
           - "com.github.eirslett:frontend-maven-plugin"
-          - "com.mycila:license-maven-plugin"
-      test-libraries:
-        patterns:
-          - "org.junit:*"
-          - "org.junit.jupiter:*"
-          - "org.mockito:*"
-          - "org.assertj:*"
-          - "org.awaitility:*"
     ignore:
       - dependency-name: "*"
         update-types:
