@@ -65,6 +65,7 @@
         <module>staffix-admin-dist</module>
         <module>staffix-admin-demo</module>
         <module>staffix-admin-sandbox</module>
+        <module>staffix-admin-coverage-report</module>
     </modules>
 
     <properties>
@@ -72,6 +73,10 @@
         <node.version>v24.21.0</node.version>
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <springdoc.version>3.2.1</springdoc.version>
+        <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+        <sonar.coverage.jacoco.xmlReportPaths>
+            ${maven.multiModuleProjectDirectory}/staffix-admin-coverage-report/target/site/jacoco-aggregate/jacoco.xml
+        </sonar.coverage.jacoco.xmlReportPaths>
         <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <springdoc-openapi-maven-plugin.version>1.6</springdoc-openapi-maven-plugin.version>
@@ -315,6 +320,19 @@
         </pluginManagement>
         <plugins>
             <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco-maven-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>jacoco-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.projectlombok</groupId>
                 <artifactId>lombok-maven-plugin</artifactId>
                 <executions>
@@ -500,6 +518,7 @@
                                 <excludeArtifact>staffix-admin-simulator</excludeArtifact>
                                 <excludeArtifact>staffix-admin-dist-demo</excludeArtifact>
                                 <excludeArtifact>staffix-admin-sandbox</excludeArtifact>
+                                <excludeArtifact>staffix-admin-coverage-report</excludeArtifact>
                             </excludeArtifacts>
                         </configuration>
                     </plugin>
