@@ -32,7 +32,10 @@ import { SchemaForm } from '../settings/SchemaForm'
 import { problems, SECRET_MASK, withConstants, type JsonObject, type JsonSchema } from '../settings/schema'
 import { sessionComponentOverrides } from './sessionComponentFields'
 
-const NEW_ACCEPTOR: JsonObject = { fixSessionType: 'ACCEPTOR', fixSessionId: {} }
+/**
+ * `fixTSession` is a primitive, so never unset, but staffix's schema before 0.9.3 gives it no default to say so.
+ */
+const NEW_ACCEPTOR: JsonObject = { fixSessionType: 'ACCEPTOR', fixSessionId: { fixTSession: false } }
 
 interface Props {
   engineId: string

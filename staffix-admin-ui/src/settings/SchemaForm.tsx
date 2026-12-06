@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Card, Col, Collapse, Flex, Form, Input, InputNumber, Row, Select, Space, Switch, Tag, TimePicker, Tooltip } from 'antd'
+import { Button, Card, Col, Collapse, Flex, Form, Input, InputNumber, Radio, Row, Select, Space, Switch, Tag, TimePicker, Tooltip } from 'antd'
 import { DeleteOutlined, PlusOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import dayjs from 'dayjs'
@@ -147,7 +147,9 @@ function FieldEditor({ path, node, root, value, onChange }: EditorProps) {
   const kind = kindOf(node, path[path.length - 1])
   switch (kind) {
     case 'boolean':
-      return <Switch checked={(value ?? node.default ?? false) as boolean} onChange={onChange} />
+      return node.default === undefined
+        ? <UnsetBooleanEditor value={value as boolean | undefined} onChange={onChange} />
+        : <Switch checked={(value ?? node.default) as boolean} onChange={onChange} />
     case 'enum':
       return (
         <Select
@@ -202,6 +204,21 @@ function FieldEditor({ path, node, root, value, onChange }: EditorProps) {
         />
       )
   }
+}
+
+/**
+ * A boolean with no default is one whose unset value means something of its own, such as following the counterparty:
+ * a switch would show it as false.
+ */
+function UnsetBooleanEditor({ value, onChange }: { value?: boolean; onChange: (value: boolean | undefined) => void }) {
+  return (
+    <Radio.Group
+      optionType="button"
+      value={value === undefined ? '' : String(value)}
+      onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value === 'true')}
+      options={[{ value: '', label: 'Not set' }, { value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }]}
+    />
+  )
 }
 
 function DurationEditor({ value, placeholder, onChange }: { value?: string; placeholder?: string; onChange: (value: string | undefined) => void }) {

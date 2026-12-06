@@ -81,6 +81,10 @@ could mean.
   of meter it does not know instead of failing.
 - **A custom date range no longer resets while you pick it.** On metrics, logs and the other pages with a Custom
   period, a range being chosen was thrown away every few seconds, each time the page refreshed its data.
+- **A yes/no setting with no default shows "Not set", "Yes" and "No"**, such as `resetSeqNumOnLogon` or a non-stop
+  day's `initiatesReset`. Unset, it showed as off: `resetSeqNumOnLogon` looked like refusing the counterparty's reset
+  when it follows it, and turning it on and off again saved a refusal; a non-stop day's reset time was refused on save
+  for an initiator the form showed as off.
 
 ## [0.9.0] - 2026-10-15
 
