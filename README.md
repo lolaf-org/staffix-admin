@@ -11,39 +11,31 @@ engine at a glance, control and configure them, and read their metrics and FIX l
 
 ![The sessions page: every session of every engine, coloured by status](docs/images/sessions-overview.png)
 
-## Main facts
+## What you get
 
-- **One console, many engines.** Engines announce themselves through staffix's HTTP admin API: nothing to register
-  by hand. The console calls each engine with the token it announced.
-- **The browser only talks to the console.** Engine URLs and tokens never reach it.
-- **Telemetry from your backends, not from the engines.** Metrics come from Prometheus, Elasticsearch or ClickHouse,
-  FIX logs from Loki, Elasticsearch or ClickHouse, as staffix exports them through OpenTelemetry. Searching days of
-  logs never loads an engine.
-- **Pluggable.** Backends, secret schemes, the audit sink and the configuration store are plugins: jars dropped into
-  `plugins/`.
-- **Roles and audit.** Operators log in through JAAS as `READER` or `WRITER`; every change, and every refused one, is
-  audited.
-- **Stack.** Spring Boot 4 on Java 21, React with Ant Design; one executable jar, or a Docker image.
-
-## Features
-
+- **One console, many engines**: engines announce themselves through staffix's HTTP admin API, nothing to register by
+  hand.
 - **Sessions overview**: every session of every engine, coloured by status (logged in, outside session time, logged
   out by an operator, down within session time), with counts, filters and search.
-- **Session control**: log on and out, set sequence numbers, sequence resets, switch an initiator to a backup.
-- **Session settings**: edit a session's settings in a form built from the engine's own schema; add and remove
-  acceptor sessions.
-- **Send messages**: inject application messages into a session, one per line.
+- **Session control**: logon, logout, sequence numbers, sequence resets, switching an initiator to a backup, and
+  sending application messages; see [Sessions](docs/sessions.md).
+- **Session settings**: edited in a form built from the engine's own schema; acceptor sessions added and removed.
 - **Availability**: a session's status over time and its availability within session time.
-- **High availability**: a pair of nodes as one card, each session's replication state, followers and their lag,
-  replication charts, switchover, maintenance and re-sync.
-- **Alerts**: what each engine raises, shown on the sessions, in a session's panel and on an alerts page, with its
-  runbook.
+- **High availability**: a pair of nodes as one card, replication state, followers and their lag, switchover,
+  maintenance and re-sync; see [High availability](docs/high-availability.md).
+- **Alerts**: what each engine raises, shown on the sessions and on an alerts page, with its runbook; see
+  [Alerts](docs/alerts.md).
 - **Metrics**: message rates and latencies, round-trip time, clock offset, and the application's own timers, gauges
-  and counters.
-- **Logs**: search FIX messages by text, type and direction, decode them with the session's dictionary, export them
-  as CSV.
-- **Order trace**: follow an order by any of its ids across sessions and engines, from request to fill and drop copy.
-- **Connectors**: declare the metrics and logs backends, and which sessions read which, from the UI.
+  and counters, read from Prometheus, Elasticsearch or ClickHouse.
+- **Logs**: FIX messages searched by text, type and direction, decoded with the session's dictionary and exported as
+  CSV, read from Loki, Elasticsearch or ClickHouse, so searching days of logs never loads an engine.
+- **Order trace**: an order followed by any of its ids across sessions and engines, from request to fill and drop
+  copy; see [Logs and trace](docs/logs-and-trace.md).
+- **Security**: JAAS logins with a `READER` or `WRITER` role, every change and every refused one audited, and engine
+  URLs and tokens that never reach the browser; see [Security](docs/security.md).
+- **Extension points**: plugins for backends, secret schemes, the audit sink and the configuration store, as jars
+  dropped into `plugins/`; metrics and logs backends are declared from the UI.
+- **Runtime**: Spring Boot 4 on Java 21, React with Ant Design; one executable jar, or a Docker image.
 
 ## Quick start
 
