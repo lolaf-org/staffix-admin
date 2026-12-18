@@ -76,8 +76,8 @@ shows a disaster-recovery copy's state only when it needs attention. A session's
 
 Three notes may follow the state:
 
-- `N writes pending`: the follower's store is more than 1,000 writes behind what it acknowledged, as with an async
-  store. A takeover has to wait for them.
+- `N writes pending`: the follower's store is more than 1,000 writes behind what it acknowledged, as a slow store
+  behind staffix's async messages pipeline can be. A takeover has to wait for them.
 - `N writes lost on <node>`: a node's store failed to write some messages. A lost message costs a gap fill if it is
   asked for again. Clearing the `messages-lost` alert acknowledges the count.
 - `settings not on the follower yet` or `settings differ on the follower`: the follower's session settings differ from

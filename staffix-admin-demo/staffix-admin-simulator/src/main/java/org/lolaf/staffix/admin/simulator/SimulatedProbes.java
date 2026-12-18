@@ -73,7 +73,7 @@ final class SimulatedProbes {
         if (sessionIndex % 4 == 1) {
             probes.add(new Probe(ProbeDefinition.builder()
                     .name("async-store-queue")
-                    .description("Messages waiting in the async store queue to be persisted")
+                    .description("Entries of the async pipeline waiting for the store")
                     .evaluationInterval(Duration.ofSeconds(10))
                     .onlyWhileActive(false)
                     .build()));
