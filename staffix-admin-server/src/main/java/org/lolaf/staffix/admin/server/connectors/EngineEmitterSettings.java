@@ -47,8 +47,7 @@ public class EngineEmitterSettings {
     /**
      * Loggers known to export nothing a backend can read; any other, a demux included, may.
      */
-    static final Set<String> NOT_EXPORTING = Set.of("Slf4jMessagesLoggerSettings", "FileMessagesLoggerSettings",
-            "AsyncMessagesLoggerSettings");
+    static final Set<String> NOT_EXPORTING = Set.of("Slf4jMessagesLoggerSettings", "FileMessagesLoggerSettings");
     private final LastAnswers<JsonNode> emitters;
 
     public EngineEmitterSettings(EngineGateway gateway, Clock clock) {

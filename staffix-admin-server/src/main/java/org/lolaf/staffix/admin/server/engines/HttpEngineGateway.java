@@ -300,12 +300,7 @@ class HttpEngineGateway implements EngineGateway {
 
     @Override
     public List<SessionProbe> getProbes(SessionRef session) {
-        EngineSession engineSession = session(session);
-        String probesVersion = engineSession.status().getProbesVersion();
-        if (probesVersion == null) {
-            return List.of();
-        }
-        List<ConnectorProbes.Probe> definitions = definitions(session, probesVersion);
+        List<ConnectorProbes.Probe> definitions = definitions(session, session(session).status().getProbesVersion());
         return EngineAlerts.probes(definitions, call(session.getEngineId(), HttpMethod.GET,
                 sessionPath(session, "probes", "states"), null, ConnectorProbes.State[].class));
     }
@@ -482,10 +477,7 @@ class HttpEngineGateway implements EngineGateway {
      * calls is not read twice.
      */
     private void readAlertsIfChanged(String engineId, CachedStatus cached, ConnectorStatus status) {
-        if (status.getAlertsVersion() == null) {
-            cached.alertsVersion = null;
-            cached.alerts = List.of();
-        } else if (!status.getAlertsVersion().equals(cached.alertsVersion)) {
+        if (cached.alertsVersion == null || cached.alertsVersion != status.getAlertsVersion()) {
             ConnectorAlerts alerts = call(engineId, HttpMethod.GET, List.of("alerts"), null, ConnectorAlerts.class);
             cached.alertsVersion = alerts.getAlertsVersion();
             cached.alerts = alerts.getAlerts();

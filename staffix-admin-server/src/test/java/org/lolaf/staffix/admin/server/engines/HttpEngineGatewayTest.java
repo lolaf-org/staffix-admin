@@ -98,11 +98,11 @@ class HttpEngineGatewayTest {
               "messagesLoggerInstanceId":"otlp","monitoringInstanceId":"otlp-metrics","addedLater":true}]}
             """;
     private static final String STATUS = """
-            {"instanceId":"alpha-engine","sessionsVersion":"%s",%s"sessions":[
+            {"instanceId":"alpha-engine","sessionsVersion":"%s","alertsVersion":%d,"sessions":[
              {"group":"beta","name":"drop-copy","selectedConfig":"drop-copy",
               "desiredState":"LOGGED_OUT","status":"LOGGED_OUT_BY_OPERATOR","incomingSeqNum":1,"outgoingSeqNum":1},
              {"group":"alpha","name":"trading","selectedConfig":"trading-drp",
-              "desiredState":"LOGGED_IN","status":"LOGGED_IN","pendingSettingsUpdate":true,"incomingSeqNum":12,"outgoingSeqNum":34%s},
+              "desiredState":"LOGGED_IN","status":"LOGGED_IN","pendingSettingsUpdate":true,"incomingSeqNum":12,"outgoingSeqNum":34,"probesVersion":"%s"},
              {"group":"alpha","name":"added-since","selectedConfig":"added-since",
               "desiredState":"LOGGED_IN","status":"LOGGED_IN","incomingSeqNum":1,"outgoingSeqNum":1}]}
             """;
@@ -120,9 +120,12 @@ class HttpEngineGatewayTest {
              {"group":"gamma","name":"replica","selectedConfig":"replica","probe":"async-store-resource","level":"MAJOR",
               "message":"down","since":"2026-10-10T09:40:00Z"}]}
             """;
+    private static final String NO_ALERTS = """
+            {"engineId":"alpha-engine","alertsVersion":0,"alerts":[]}
+            """;
     private static final String PROBES = """
             [{"name":"session-down","description":"Down inside session time","evaluationInterval":"PT1S",
-              "runbookUrl":"https://wiki.example.com/session-down"},
+              "runbookUrl":"https://wiki.example.com/session-down","onlyWhileActive":false},
              {"name":"order-flow","description":"Time since the last order","evaluationInterval":"PT5S","reminderInterval":"PT1M",
               "onlyWhileActive":true},
              {"name":"orders","description":"Orders received","evaluationInterval":"PT1S","onlyWhileActive":true}]
@@ -149,7 +152,7 @@ class HttpEngineGatewayTest {
              "leaderElectionType":"PrimosLeaderElection","roleSince":"2026-10-10T10:00:00Z","transferLeadershipSupported":true,
              "electableSupported":true,"electable":true,"peers":["2","3"],"syncFollowers":["2"],
              "followerConnections":[{"nodeId":"2","lane":1,"address":"/10.0.0.2:40000","connected":true,"inSync":true,
-               "syncFollower":true,"snapshotInProgress":false,"unsentBytes":0,"appliedOffset":4096,"lagNanos":3250000,"cipher":"AES/CTR/NoPadding 256 HmacSHA256"}],
+               "syncFollower":true,"snapshotInProgress":false,"unsentBytes":0,"appliedOffset":4096,"lagNanos":3250000,"catchUpNanos":1200000000,"cipher":"AES/CTR/NoPadding 256 HmacSHA256"}],
              "switchoverMaxDuration":"PT4S","monitoringInstanceId":"metrics",
              "droppedFollowers":[{"nodeId":"3","lane":1,"droppedAt":"2026-10-10T10:05:00Z","heldOffUntil":"2026-10-10T10:05:02Z"}],
              "sessionSettingsDifferences":[{"store":"files","fixSessionType":"ACCEPTOR","fixSessionId":"acme.added:VERSION_44:A->B","kind":"MISSING_HERE"}],
@@ -165,8 +168,8 @@ class HttpEngineGatewayTest {
 
     private volatile String sessionsVersion = "v1";
     private volatile Duration switchoverTakes = Duration.ZERO;
-    private volatile Long alertsVersion;
-    private volatile String probesVersion;
+    private volatile long alertsVersion;
+    private volatile String probesVersion = "p1";
     private final List<String> requests = new CopyOnWriteArrayList<>();
     private final Map<String, String> bodies = new ConcurrentHashMap<>();
     private final Map<String, Integer> statuses = new ConcurrentHashMap<>();
@@ -220,10 +223,8 @@ class HttpEngineGatewayTest {
             sleep(switchoverTakes);
         }
         byte[] body = switch (path) {
-            case "status" -> STATUS.formatted(sessionsVersion,
-                    alertsVersion == null ? "" : "\"alertsVersion\":" + alertsVersion + ",",
-                    probesVersion == null ? "" : ",\"probesVersion\":\"" + probesVersion + "\"").getBytes(StandardCharsets.UTF_8);
-            case "alerts" -> ALERTS.formatted(alertsVersion).getBytes(StandardCharsets.UTF_8);
+            case "status" -> STATUS.formatted(sessionsVersion, alertsVersion, probesVersion).getBytes(StandardCharsets.UTF_8);
+            case "alerts" -> (alertsVersion == 0 ? NO_ALERTS : ALERTS.formatted(alertsVersion)).getBytes(StandardCharsets.UTF_8);
             case "sessions/alpha/trading/probes" -> PROBES.getBytes(StandardCharsets.UTF_8);
             case "sessions/alpha/trading/probes/states" -> PROBE_STATES.getBytes(StandardCharsets.UTF_8);
             case "sessions" -> SESSIONS.getBytes(StandardCharsets.UTF_8);
@@ -548,7 +549,7 @@ class HttpEngineGatewayTest {
         gateway.listGroups("alpha-engine");
         gateway.listGroups("alpha-engine");
 
-        assertThat(requests).containsExactly("GET ha", "GET status", "GET sessions");
+        assertThat(requests).containsExactly("GET ha", "GET status", "GET sessions", "GET alerts");
     }
 
     @Test
@@ -653,11 +654,11 @@ class HttpEngineGatewayTest {
         gateway.listGroups("alpha-engine");
         gateway.getSession(trading());
         gateway.getDictionaries(trading());
-        assertThat(requests).containsExactly("GET status", "GET sessions");
+        assertThat(requests).containsExactly("GET status", "GET sessions", "GET alerts");
 
         clock.step(HttpEngineGateway.STATUS_FRESH);
         gateway.listGroups("alpha-engine");
-        assertThat(requests).as("same sessions version").containsExactly("GET status", "GET sessions", "GET status");
+        assertThat(requests).as("same sessions version").containsExactly("GET status", "GET sessions", "GET alerts", "GET status");
     }
 
     @Test
@@ -668,18 +669,16 @@ class HttpEngineGatewayTest {
         clock.step(HttpEngineGateway.STATUS_FRESH);
         gateway.listGroups("alpha-engine");
 
-        assertThat(requests).containsExactly("GET status", "GET sessions", "GET status", "GET sessions");
+        assertThat(requests).containsExactly("GET status", "GET sessions", "GET alerts", "GET status", "GET sessions");
     }
 
     @Test
-    void anEngineOlderThanAlertingIsReadWithoutAlerts() {
+    void anEngineWithNoOngoingAlertShowsNone() {
         SessionSummary trading = gateway.listGroups("alpha-engine").get(0).getSessions().get(0);
 
         assertThat(trading.getAlertLevel()).isNull();
         assertThat(trading.getAlertCount()).isZero();
         assertThat(gateway.listAlerts("alpha-engine")).isEmpty();
-        assertThat(gateway.getProbes(trading())).isEmpty();
-        assertThat(requests).containsExactly("GET status", "GET sessions");
     }
 
     @Test
@@ -745,24 +744,19 @@ class HttpEngineGatewayTest {
 
     @Test
     void aProbeSaysWhetherItRunsOnlyWhileLoggedInAndWhetherItIsSuspended() {
-        probesVersion = "p1";
-
         List<SessionProbe> probes = gateway.getProbes(trading());
 
         assertThat(probes).extracting(SessionProbe::getName, SessionProbe::isOnlyWhileLoggedIn, SessionProbe::isSuspended)
-                .as("session-down is described as an engine before 0.9.2 does, without the flag")
                 .containsExactly(tuple("session-down", false, false), tuple("order-flow", true, false), tuple("orders", true, true));
         assertThat(probes.get(2).getLastEvaluation()).as("suspended before its first evaluation").isNull();
     }
 
     @Test
     void probeDefinitionsAreReadOnlyWhenTheirVersionMovesAndStatesOnEveryCall() {
-        probesVersion = "p1";
-
         gateway.getProbes(trading());
         List<SessionProbe> probes = gateway.getProbes(trading());
 
-        assertThat(requests).containsExactly("GET status", "GET sessions", "GET sessions/alpha/trading/probes",
+        assertThat(requests).containsExactly("GET status", "GET sessions", "GET alerts", "GET sessions/alpha/trading/probes",
                 "GET sessions/alpha/trading/probes/states", "GET sessions/alpha/trading/probes/states");
         assertThat(probes).extracting(SessionProbe::getName).containsExactly("session-down", "order-flow", "orders");
         assertThat(probes.get(0).getLevel()).isEqualTo(AlertLevel.CRITICAL);
@@ -793,7 +787,7 @@ class HttpEngineGatewayTest {
         gateway.logon(trading());
         gateway.listGroups("alpha-engine");
 
-        assertThat(requests).containsExactly("GET status", "GET sessions", "POST sessions/alpha/trading/logon", "GET status");
+        assertThat(requests).containsExactly("GET status", "GET sessions", "GET alerts", "POST sessions/alpha/trading/logon", "GET status");
     }
 
     @Test

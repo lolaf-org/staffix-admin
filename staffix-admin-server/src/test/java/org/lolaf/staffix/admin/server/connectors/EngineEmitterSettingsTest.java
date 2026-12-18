@@ -36,10 +36,9 @@ class EngineEmitterSettingsTest {
     private static final String EMITTERS = """
             {"messagesLoggers":[
               {"type":"OtlpMessagesLoggerSettings","instanceId":"otlp","otlpEndpointUrl":"http://collector:4318","logIncoming":true},
-              {"type":"AsyncMessagesLoggerSettings","instanceId":"clients","logByteBufferSize":2048,
+              {"type":"ThrottlingMessagesLoggerSettings","instanceId":"clients",
                "wrappedLoggerSettings":{"type":"OtlpMessagesLoggerSettings","instanceId":"default","otlpEndpointUrl":"http://clients:4318"}},
-              {"type":"AsyncMessagesLoggerSettings","instanceId":"audit",
-               "wrappedLoggerSettings":{"type":"FileMessagesLoggerSettings","instanceId":"default","logDirectory":"/var/log/fix"}},
+              {"type":"FileMessagesLoggerSettings","instanceId":"audit","logDirectory":"/var/log/fix"},
               {"type":"DemuxMessagesLoggerSettings","instanceId":"fanout"}],
              "sessionsPlugins":[
               {"type":"ThrottlingFixSessionsPluginSettings","instanceId":"metrics","pluginTypes":["ThrottlingFixSessionsPlugin"]},
@@ -64,7 +63,7 @@ class EngineEmitterSettingsTest {
         assertThat(settings.logger("alpha", "otlp")).contains(
                 new EngineEmitterSettings.Logger(List.of("OtlpMessagesLoggerSettings"), "http://collector:4318", true));
         assertThat(settings.logger("alpha", "clients")).contains(new EngineEmitterSettings.Logger(
-                List.of("AsyncMessagesLoggerSettings", "OtlpMessagesLoggerSettings"), "http://clients:4318", true));
+                List.of("ThrottlingMessagesLoggerSettings", "OtlpMessagesLoggerSettings"), "http://clients:4318", true));
     }
 
     @Test

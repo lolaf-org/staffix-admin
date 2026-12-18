@@ -47,7 +47,7 @@ class HttpEngineProbeTest {
         connector.createContext("/engines/alpha-engine/", exchange -> {
             boolean authorized = "Bearer alpha-token".equals(exchange.getRequestHeaders().getFirst("Authorization"));
             byte[] body = """
-                    {"engineId":"alpha-engine","staffixVersion":"0.9.1","apiVersions":["v1"]}""".getBytes(StandardCharsets.UTF_8);
+                    {"engineId":"alpha-engine","staffixVersion":"0.9.3","apiVersions":["v1"]}""".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(authorized ? 200 : 401, authorized ? body.length : -1);
             if (authorized) {

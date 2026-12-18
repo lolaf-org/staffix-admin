@@ -56,7 +56,7 @@ export function resolve(node: JsonSchema, root: JsonSchema): JsonSchema {
   return root.$defs?.[name] ?? {}
 }
 
-export function kindOf(node: JsonSchema, name?: string): FieldKind {
+export function kindOf(node: JsonSchema): FieldKind {
   if (node.enum) return 'enum'
   switch (node.type) {
     case 'object':
@@ -71,8 +71,8 @@ export function kindOf(node: JsonSchema, name?: string): FieldKind {
       return 'number'
     default:
       if (node.format === 'duration') return 'duration'
-      if (node.format === 'time-zone' || name === 'timeZone') return 'timeZone'
-      return node.format === 'local-time' || name?.endsWith('Time') ? 'localTime' : 'string'
+      if (node.format === 'time-zone') return 'timeZone'
+      return node.format === 'local-time' ? 'localTime' : 'string'
   }
 }
 

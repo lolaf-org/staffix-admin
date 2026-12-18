@@ -42,7 +42,7 @@ class SimulationScenario {
     }
 
     private SimulatedEngine paris() {
-        EngineBuilder engine = new EngineBuilder("paris-prod", "0.9.1", "STAFFIX-PAR", "Europe/Paris");
+        EngineBuilder engine = new EngineBuilder("paris-prod", "0.9.3", "STAFFIX-PAR", "Europe/Paris");
         engine.initiator("alpha", "trading", "trading-drp");
         engine.emitters("clients-otlp", "clients-metrics");
         engine.acceptor("acme", "trading", "clients-acceptor");
@@ -51,7 +51,7 @@ class SimulationScenario {
     }
 
     private SimulatedEngine london() {
-        EngineBuilder engine = new EngineBuilder("london-prod", "0.9.1", "STAFFIX-LDN", "Europe/London");
+        EngineBuilder engine = new EngineBuilder("london-prod", "0.9.3", "STAFFIX-LDN", "Europe/London");
         engine.initiator("delta", "market-data");
         engine.acceptor("fund-alpha", "drop-copy", "clients-acceptor");
         engine.acceptor("fund-beta", "trading", "clients-acceptor").withinSessionTime(false);
@@ -59,7 +59,7 @@ class SimulationScenario {
     }
 
     private SimulatedEngine newYork() {
-        EngineBuilder engine = new EngineBuilder("nyc-uat", "0.9.0", "STAFFIX-NYC", "America/New_York");
+        EngineBuilder engine = new EngineBuilder("nyc-uat", "0.9.3", "STAFFIX-NYC", "America/New_York");
         engine.emitters("slf4j", null);
         engine.acceptor("uat-client-1", "trading", "uat-acceptor");
         engine.acceptor("uat-client-2", "trading", "uat-acceptor");

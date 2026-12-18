@@ -144,7 +144,7 @@ interface EditorProps {
 
 function FieldEditor({ path, node, root, value, onChange }: EditorProps) {
   const placeholder = node.default !== undefined ? display(node.default) : undefined
-  const kind = kindOf(node, path[path.length - 1])
+  const kind = kindOf(node)
   switch (kind) {
     case 'boolean':
       return node.default === undefined

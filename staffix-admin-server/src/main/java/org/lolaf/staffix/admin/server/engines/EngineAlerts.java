@@ -84,7 +84,7 @@ class EngineAlerts {
                 .evaluationInterval(Duration.parse(definition.getEvaluationInterval()))
                 .reminderInterval(definition.getReminderInterval() == null ? null : Duration.parse(definition.getReminderInterval()))
                 .runbookUrl(runbookUrl(definition.getRunbookUrl()))
-                .onlyWhileLoggedIn(Boolean.TRUE.equals(definition.getOnlyWhileActive()));
+                .onlyWhileLoggedIn(definition.isOnlyWhileActive());
         if (state != null) {
             probe.level(state.getLevel() == null ? null : AlertLevel.valueOf(state.getLevel()))
                     .message(state.getMessage())

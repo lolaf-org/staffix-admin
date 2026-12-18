@@ -40,8 +40,7 @@ final class ConnectorProbes {
         String reminderInterval;
         @Nullable
         String runbookUrl;
-        @Nullable
-        Boolean onlyWhileActive;
+        boolean onlyWhileActive;
     }
 
     @Value

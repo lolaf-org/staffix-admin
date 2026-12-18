@@ -32,7 +32,7 @@ import { SchemaForm } from '../settings/SchemaForm'
 import { problems, SECRET_MASK, withConstants, type JsonObject, type JsonSchema } from '../settings/schema'
 import { sessionComponentOverrides } from './sessionComponentFields'
 
-const NEW_ACCEPTOR: JsonObject = { fixSessionType: 'ACCEPTOR', fixSessionId: { fixTSession: false } }
+const NEW_ACCEPTOR: JsonObject = { fixSessionType: 'ACCEPTOR', fixSessionId: {} }
 
 interface Props {
   engineId: string

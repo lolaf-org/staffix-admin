@@ -18,7 +18,6 @@ package org.lolaf.staffix.admin.server.sessions;
 import org.junit.jupiter.api.Test;
 import org.lolaf.staffix.api.InstanceProvider;
 import org.lolaf.staffix.api.session.FixSessionSettings;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.beans.Introspector;
 import java.beans.PropertyDescriptor;
@@ -37,11 +36,6 @@ class StaffixSessionComponentFieldsTest {
         assertThat(Arrays.stream(Introspector.getBeanInfo(FixSessionSettings.class).getPropertyDescriptors()).map(PropertyDescriptor::getName))
                 .contains("fixApplicationFactoryInstanceId", "fixApplicationInstanceId", "fixMessageStoreInstanceId",
                         "fixMessageLoggerInstanceId", "fixMessagesPipelineInstanceId", "fixSessionPluginsInstanceIds");
-    }
-
-    @Test
-    void readsAnEngineOlderThanTheMessagesPipelines() {
-        assertThat(JsonMapper.shared().readValue("{\"messagesStores\":[\"default\"]}", SessionComponents.class).getMessagesPipelines()).isEmpty();
     }
 
     @Test

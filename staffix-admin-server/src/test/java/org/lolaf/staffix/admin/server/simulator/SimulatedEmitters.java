@@ -27,8 +27,7 @@ import java.util.TreeSet;
 
 /**
  * Emitters shaped as staffix's {@code GET components} answers, chosen by instance id so the scenario shows each case:
- * an OTLP logger, one behind an async wrapper, a logger that exports nothing, and monitoring plugins with different
- * meters.
+ * OTLP loggers to two collectors, a logger that exports nothing, and monitoring plugins with different meters.
  */
 @UtilityClass
 class SimulatedEmitters {
@@ -51,13 +50,7 @@ class SimulatedEmitters {
         if (instanceId.startsWith("slf4j")) {
             return settings("Slf4jMessagesLoggerSettings", instanceId);
         }
-        ObjectNode otlp = settings("OtlpMessagesLoggerSettings", instanceId).put("otlpEndpointUrl", collector(instanceId));
-        if (!instanceId.startsWith("clients")) {
-            return otlp;
-        }
-        ObjectNode async = settings("AsyncMessagesLoggerSettings", instanceId);
-        async.set("wrappedLoggerSettings", otlp);
-        return async;
+        return settings("OtlpMessagesLoggerSettings", instanceId).put("otlpEndpointUrl", collector(instanceId));
     }
 
     private static ObjectNode monitoring(String instanceId) {

@@ -124,8 +124,7 @@ public class HaStatus {
         /**
          * How long the lane's last return to sync took, snapshots included; -1 before the first.
          */
-        @Nullable
-        Long catchUpNanos;
+        long catchUpNanos;
         /**
          * The cipher encrypting this lane; null in clear or while not connected.
          */

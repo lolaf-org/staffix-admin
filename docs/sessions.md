@@ -69,8 +69,8 @@ connects. Until then the session's box, its status and this tab say it runs on i
 session's id always restarts it.
 
 - The factory, application, store, logger, messages pipeline and plugins are picked from what the engine has. A value
-  it does not know is shown and flagged, and the engine refuses it at save. The messages pipeline (staffix 0.9.3) is
-  what stores and logs the session's messages, on the session's own thread or
+  it does not know is shown and flagged, and the engine refuses it at save. The messages pipeline is what stores
+  and logs the session's messages, on the session's own thread or
   [off it](https://staffix.lolaf.org/stores-and-loggers/#taking-io-off-the-session-thread).
 - Application settings the session's application declares are listed with their descriptions. A secret one is typed
   blind, and left empty keeps its value. Certificates stay as the engine's files configure them.
