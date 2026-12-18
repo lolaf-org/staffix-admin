@@ -16,6 +16,9 @@
 package org.lolaf.staffix.admin.server.engines;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.lolaf.staffix.admin.server.AdminProperties;
 import org.lolaf.staffix.admin.server.SteppingClock;
 import org.lolaf.staffix.admin.server.onboarding.EngineAnnouncement;
@@ -57,6 +60,45 @@ class EngineRegistryTest {
 
     private void answers(URI baseUrl, String token, boolean answers) {
         when(probe.answersAs(eq(baseUrl), eq(token), eq("alpha-engine"))).thenReturn(answers);
+    }
+
+    private static EngineAnnouncement announcementOf(String staffixVersion) {
+        return EngineAnnouncement.builder().engineId("alpha-engine").baseUrl(ALPHA).token("alpha-token").staffixVersion(staffixVersion).build();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0.9.2", "0.9.2-SNAPSHOT", "0.8.10", "0.0.0"})
+    void anEngineOlderThanTheConsoleNeedsIsRefused(String staffixVersion) {
+        EngineRegistry registry = registry(false);
+
+        assertThatThrownBy(() -> registry.announce(announcementOf(staffixVersion)))
+                .isInstanceOfSatisfying(GatewayException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+                    assertThat(e.getBody().getType()).isEqualTo(GatewayException.ENGINE_TOO_OLD);
+                    assertThat(e.getBody().getProperties()).containsEntry("minimumStaffixVersion", "0.9.3");
+                });
+        assertThat(registry.list()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0.9.3", "0.9.3-SNAPSHOT", "0.9.10", "0.10.0", "1.0.0"})
+    void anEngineRecentEnoughIsAccepted(String staffixVersion) {
+        EngineRegistry registry = registry(false);
+
+        registry.announce(announcementOf(staffixVersion));
+
+        assertThat(registry.get("alpha-engine").getStaffixVersion()).isEqualTo(staffixVersion);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "unknown", "0.9", "99999999999.0.0"})
+    void anEngineWhoseVersionCannotBeReadIsAccepted(String staffixVersion) {
+        EngineRegistry registry = registry(false);
+
+        registry.announce(announcementOf(staffixVersion));
+
+        assertThat(registry.list()).hasSize(1);
     }
 
     @Test

@@ -41,8 +41,15 @@ reach the engine on the admin API's port. Behind a proxy or a NAT, set
 `staffix.admin-api-http.announce-advertised-url` to the URL the console reaches it at. To use HTTPS both ways, see
 [TLS](security.md#tls).
 
-The engine appears on the Sessions page within one announcement. If it does not, the engine logs each failed
-announcement before retrying, and the console logs a warning when it refuses one from an `ENGINE` user.
+The engine appears on the Sessions page within one announcement. If it does not, the engine logs why its announcement
+failed before retrying, and the console logs a warning when it refuses one from an `ENGINE` user.
+
+The console refuses an engine running a staffix older than 0.9.3. An engine told it is too old stops announcing itself:
+after upgrading it, its restart announces it again. If it is the console that changed, for instance because you went
+back to an earlier one, ask the engine to announce itself with a
+[`POST v1/announce`](https://staffix.lolaf.org/runtime-administration/#http-for-the-staffix-admin-console) on its
+admin API. That needs the engine's `staffix.admin-api-http.api-token` set beforehand: the token it otherwise generates
+is only known to the console.
 
 ## 3. Metrics and FIX logs
 

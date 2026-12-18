@@ -99,6 +99,19 @@ class SecurityTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Staffix's announcer reads this very answer, so its fields must not change.
+     */
+    @Test
+    void anEngineTooOldIsToldSoInTheAnswerItReads() throws Exception {
+        mockMvc.perform(post(SecurityConfig.ANNOUNCE_PATH).with(httpBasic("engine", "engine"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"engineId": "osaka", "baseUrl": "https://osaka:8443", "token": "secret", "staffixVersion": "0.9.2"}"""))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.type").value("urn:staffix-admin:engine-too-old"))
+                .andExpect(jsonPath("$.minimumStaffixVersion").value("0.9.3"));
+    }
+
     @Test
     void operatorCannotAnnounce() throws Exception {
         mockMvc.perform(post(SecurityConfig.ANNOUNCE_PATH).with(httpBasic("writer", "writer"))
