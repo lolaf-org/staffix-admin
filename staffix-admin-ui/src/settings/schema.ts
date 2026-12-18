@@ -56,10 +56,6 @@ export function resolve(node: JsonSchema, root: JsonSchema): JsonSchema {
   return root.$defs?.[name] ?? {}
 }
 
-/**
- * A field's name is needed only to tell a time of day or a zone on engines before staffix 0.9.3, whose schema gives no
- * format.
- */
 export function kindOf(node: JsonSchema, name?: string): FieldKind {
   if (node.enum) return 'enum'
   switch (node.type) {

@@ -98,19 +98,19 @@ QuoteRequest until its Quote, tag `venue`), counts `quotes.received` (the Quotes
 and reads `quotes.pending` from its requests in flight (a gauge read at each export); the venues time `quote.pricing` and set `quote.last.mid` on every quote (a gauge they set). All three engines share HTTP admin API port 8686. System properties `consoleUrl`,
 `consoleUsername`, `consolePassword`, `adminApiPort` and `otlpUrl` override the defaults.
 
-`venue-x` stores its messages in Postgres through staffix's JDBC store, and each `venue-y` node through the async store
-in front of the JDBC store, writing in batches so a follower stores a snapshot in seconds; `alpha-bank` keeps them in
-memory. `venue-x` and each node have their own schema (`venue_x`,
+`venue-x` stores its messages in Postgres through staffix's JDBC store, and so does each `venue-y` node, through an
+async messages pipeline that stores and logs off the sessions' threads, storing in batches so a follower stores a
+snapshot in seconds; `alpha-bank` keeps them in memory. `venue-x` and each node have their own schema (`venue_x`,
 `venue_y_1`, `venue_y_2`, `venue_y_3`) in the `staffix` database, recreated at each start from the DDL the build generates with
 staffix's DDL plugin (a node restarted alone keeps its own). Both
 venues post their alerts to Alertmanager, labelled `env=sandbox` (its UI on http://localhost:9093, which notifies
 nobody); `alpha-bank` logs them. Stopping Postgres (`docker compose stop postgres`) raises `messages-store` on
 `venue-x`'s sessions, a warning that turns major once the store's check finds the database down: their sent messages
 are no longer stored, but each sequence number update still waits for the pool's 2 second timeout, so a busy session
-can drop and log on again. `venue-y`'s sessions keep trading on the async store's queue and raise
+can drop and log on again. `venue-y`'s sessions keep trading on the pipeline's queue and raise
 `async-store-resource` instead. Once Postgres is back (`docker compose start postgres`), the alerts clear after 30
 seconds. Stopping the OpenTelemetry collector (`docker compose stop otel-collector`) raises `messages-logger` on
-every session the same way, cleared 30 seconds after it is started again.
+every session the same way, `async-logger-resource` on `venue-y`'s, cleared 30 seconds after it is started again.
 System properties `jdbcUrl`, `jdbcUsername`, `jdbcPassword` and `alertmanagerUrl` override the defaults.
 
 `venue-x-gateway`'s sessions live in Postgres too, in `venue_x.fix_sessions_settings` through staffix's JDBC session

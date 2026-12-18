@@ -151,7 +151,7 @@ public interface EngineGateway {
     void clearComponentAlert(String engineId, String component, String probe);
 
     /**
-     * Empty for an engine without high availability, older ones included.
+     * Empty for an engine without high availability.
      */
     Optional<HaStatus> getHa(String engineId);
 

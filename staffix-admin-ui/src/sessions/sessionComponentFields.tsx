@@ -33,6 +33,7 @@ export const COMPONENT_FIELDS = {
   application: 'fixApplicationInstanceId',
   messagesStore: 'fixMessageStoreInstanceId',
   messagesLogger: 'fixMessageLoggerInstanceId',
+  messagesPipeline: 'fixMessagesPipelineInstanceId',
   sessionsPlugins: 'fixSessionPluginsInstanceIds',
 } as const
 
@@ -54,6 +55,9 @@ export function sessionComponentOverrides(components: SessionComponents | undefi
     [COMPONENT_FIELDS.messagesStore]: (props) => <ComponentSelect {...props} choices={components.messagesStores} what="message store" />,
     [COMPONENT_FIELDS.messagesLogger]: (props) => (
       <ComponentSelect {...props} choices={components.messagesLoggers} what="messages logger" anyWhenNone />
+    ),
+    [COMPONENT_FIELDS.messagesPipeline]: (props) => (
+      <ComponentSelect {...props} choices={components.messagesPipelines} what="messages pipeline" />
     ),
     [COMPONENT_FIELDS.sessionsPlugins]: (props) => <PluginsEditor {...props} plugins={components.sessionsPlugins} />,
   }

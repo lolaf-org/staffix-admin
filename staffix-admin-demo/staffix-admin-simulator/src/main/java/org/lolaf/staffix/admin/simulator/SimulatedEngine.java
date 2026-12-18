@@ -459,7 +459,8 @@ final class SimulatedEngine implements AdminApi {
                         .applicationId(InstanceProvider.DEFAULT_INSTANCE_ID)
                         .applicationId("drop-copy")
                         .build())
-                .messagesStore(InstanceProvider.DEFAULT_INSTANCE_ID);
+                .messagesStore(InstanceProvider.DEFAULT_INSTANCE_ID)
+                .messagesPipeline(InstanceProvider.DEFAULT_INSTANCE_ID);
         loggers.forEach(logger -> components.messagesLogger(logger.getInstanceId()));
         plugins.forEach(plugin -> components.sessionsPlugin(FixSessionComponents.SessionsPlugin.builder()
                 .instanceId(plugin.getInstanceId())

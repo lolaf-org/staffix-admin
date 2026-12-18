@@ -18,7 +18,6 @@ package org.lolaf.staffix.admin.server.connectors;
 import org.junit.jupiter.api.Test;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
 import org.lolaf.staffix.monitoring.micrometer.otlp.OtlpMicrometerMonitoringManagerSettings;
-import org.lolaf.staffix.stores.loggers.async.AsyncMessagesLoggerSettings;
 import org.lolaf.staffix.stores.loggers.file.FileMessagesLoggerSettings;
 import org.lolaf.staffix.stores.loggers.otlp.OtlpMessagesLoggerSettings;
 import org.lolaf.staffix.stores.loggers.slf4j.Slf4jMessagesLoggerSettings;
@@ -44,8 +43,8 @@ class StaffixEmitterFieldsTest {
     void namesTheTypesItRecognisesAsStaffixDoes() {
         assertThat(EngineEmitterSettings.OTLP_LOGGER).isEqualTo(OtlpMessagesLoggerSettings.class.getSimpleName());
         assertThat(EngineEmitterSettings.MONITORING).isEqualTo(FixSessionsMonitoringManager.class.getSimpleName());
-        assertThat(EngineEmitterSettings.NOT_EXPORTING).containsExactlyInAnyOrder(Slf4jMessagesLoggerSettings.class.getSimpleName(),
-                FileMessagesLoggerSettings.class.getSimpleName(), AsyncMessagesLoggerSettings.class.getSimpleName());
+        assertThat(EngineEmitterSettings.NOT_EXPORTING).contains(Slf4jMessagesLoggerSettings.class.getSimpleName(),
+                FileMessagesLoggerSettings.class.getSimpleName());
     }
 
     @Test

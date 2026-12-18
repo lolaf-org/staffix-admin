@@ -28,8 +28,9 @@ import org.lolaf.replicos.EncryptionMode;
 import org.lolaf.replicos.ReplicationEncryptionSettings;
 import org.lolaf.staffix.ha.ReplicationHaSettings;
 import org.lolaf.staffix.ha.primos.PrimosLeaderElectionSettings;
-import org.lolaf.staffix.stores.core.async.AsyncStoreSettings;
-import org.lolaf.staffix.stores.messages.async.AsyncMessagesStoreSettings;
+import org.lolaf.staffix.pipeline.async.AsyncMessagesPipelineSettings;
+import org.lolaf.staffix.pipeline.async.AsyncQueueSettings;
+import org.lolaf.staffix.pipeline.async.StoreReaderSettings;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -79,14 +80,12 @@ public class SandboxHaNode {
         ScheduledExecutorService traffic = Executors.newScheduledThreadPool(1);
         SandboxDatabase database = new SandboxDatabase(settings, "venue_y_" + nodeId, firstStart);
         // only once the tables exist, or a start that cannot reach Postgres makes the next one skip creating them
-        Path queueDirectory = Files.createDirectories(directory.resolve("async-store"));
+        Path queueDirectory = Files.createDirectories(directory.resolve("queues"));
         SandboxEngine engine = new SandboxEngine(engineId, settings)
-                .messagesStore(AsyncMessagesStoreSettings.builder()
-                        .asyncStoreSettings(AsyncStoreSettings.builder()
-                                .asyncQueueDirectory(queueDirectory.toString())
-                                .eventsBatching(EVENTS_BATCHING)
-                                .build())
-                        .wrappedFixMessagesStoreSettings(SandboxApplication.jdbcStore(database))
+                .messagesStore(SandboxApplication.jdbcStore(database))
+                .messagesPipeline(AsyncMessagesPipelineSettings.builder()
+                        .queue(AsyncQueueSettings.builder().directory(queueDirectory.toString()).build())
+                        .storeReader(StoreReaderSettings.builder().eventsBatching(EVENTS_BATCHING).build())
                         .build())
                 .alertsPublisher(SandboxApplication.alertmanager(settings))
                 .highAvailability(highAvailability(nodeId, directory))

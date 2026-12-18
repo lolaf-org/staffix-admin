@@ -77,7 +77,7 @@ class HttpEngineGatewayTest {
 
     private static final String SESSION_COMPONENTS = """
             {"applicationFactories":[{"instanceId":"default","applicationIds":["orders"]}],"messagesStores":["default"],
-             "messagesLoggers":["otlp"],
+             "messagesLoggers":["otlp"],"messagesPipelines":["async","default"],
              "sessionsPlugins":[{"instanceId":"metrics","pluginTypes":["org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager"]}]}
             """;
 
@@ -165,9 +165,6 @@ class HttpEngineGatewayTest {
 
     private volatile String sessionsVersion = "v1";
     private volatile Duration switchoverTakes = Duration.ZERO;
-    /**
-     * Null serves the status of an engine older than alerting, without its versions.
-     */
     private volatile Long alertsVersion;
     private volatile String probesVersion;
     private final List<String> requests = new CopyOnWriteArrayList<>();
@@ -911,6 +908,8 @@ class HttpEngineGatewayTest {
                 .applicationFactory(SessionComponents.ApplicationFactory.builder().instanceId("default").applicationId("orders").build())
                 .messagesStore("default")
                 .messagesLogger("otlp")
+                .messagesPipeline("async")
+                .messagesPipeline("default")
                 .sessionsPlugin(SessionComponents.SessionsPlugin.builder()
                         .instanceId("metrics").pluginType("org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager").build())
                 .build());

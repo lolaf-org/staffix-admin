@@ -132,7 +132,7 @@ class SimulatedEngineTest {
     @Test
     void servesRealStaffixEmitterSettings() {
         assertThat(paris.getFixMessagesLoggersSettings()).extracting(settings -> settings.getClass().getSimpleName())
-                .containsExactly("OtlpMessagesLoggerSettings", "AsyncMessagesLoggerSettings");
+                .containsExactly("OtlpMessagesLoggerSettings", "OtlpMessagesLoggerSettings");
         assertThat(paris.getFixSessionsPluginsSettings()).extracting(settings -> List.copyOf(settings.getPluginTypes()).getLast().getSimpleName())
                 .containsOnly("FixSessionsMonitoringManager");
     }

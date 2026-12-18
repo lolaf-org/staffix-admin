@@ -28,7 +28,6 @@ import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 import org.lolaf.staffix.monitoring.micrometer.otlp.OtlpMicrometerMonitoringManagerSettings;
 import org.lolaf.staffix.plugins.async.AsyncFixSessionsPluginSettings;
-import org.lolaf.staffix.stores.loggers.async.AsyncMessagesLoggerSettings;
 import org.lolaf.staffix.stores.loggers.otlp.OtlpMessagesLoggerSettings;
 import org.lolaf.staffix.stores.loggers.slf4j.Slf4jMessagesLoggerSettings;
 
@@ -41,9 +40,9 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Engines showing each case the console handles: initiators with backups, acceptors serving many groups,
- * sessions that drop, follow a session window or were logged out, and emitters of every shape (an OTLP logger, one
- * behind an async wrapper, one exporting nothing; monitoring plugins measuring more or less), and a high availability
- * pair with a disaster-recovery copy.
+ * sessions that drop, follow a session window or were logged out, and emitters of every shape (OTLP loggers to two
+ * collectors, one exporting nothing; monitoring plugins measuring more or less), and a high availability pair with a
+ * disaster-recovery copy.
  */
 @UtilityClass
 class SimulationScenario {
@@ -119,14 +118,11 @@ class SimulationScenario {
         if (instanceId.startsWith("slf4j")) {
             return Slf4jMessagesLoggerSettings.builder().instanceId(instanceId).build();
         }
-        OtlpMessagesLoggerSettings otlp = OtlpMessagesLoggerSettings.builder()
+        return OtlpMessagesLoggerSettings.builder()
                 .instanceId(instanceId)
                 .otlpEndpointUrl(collector(instanceId))
                 .resourceAttribute("service.name", "staffix-admin-simulator")
                 .build();
-        return instanceId.startsWith("clients")
-                ? AsyncMessagesLoggerSettings.builder().instanceId(instanceId).wrappedLoggerSettings(otlp).build()
-                : otlp;
     }
 
     private static FixSessionsPluginSettings<?> monitoring(String instanceId) {

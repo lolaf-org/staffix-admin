@@ -143,7 +143,8 @@ class SimulatedEngineGateway implements EngineGateway {
         JsonNode emitters = getEmitters(engineId);
         SessionComponents.SessionComponentsBuilder components = SessionComponents.builder()
                 .applicationFactory(SessionComponents.ApplicationFactory.builder().instanceId("default").applicationId("default").build())
-                .messagesStore("default");
+                .messagesStore("default")
+                .messagesPipeline("default");
         emitters.path("messagesLoggers").forEach(logger -> components.messagesLogger(logger.path("instanceId").asString()));
         emitters.path("sessionsPlugins").forEach(plugin -> components.sessionsPlugin(SessionComponents.SessionsPlugin.builder()
                 .instanceId(plugin.path("instanceId").asString())

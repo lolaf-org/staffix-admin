@@ -34,7 +34,7 @@ class ConnectorStatus {
     String engineId;
     String sessionsVersion;
     /**
-     * Moves with every alert raised, changed or cleared; null from an engine older than staffix's alerting.
+     * Moves with every alert raised, changed or cleared.
      */
     @Nullable
     Long alertsVersion;

@@ -57,7 +57,7 @@
         <springdoc.version>3.3.0</springdoc.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <springdoc-openapi-maven-plugin.version>1.6</springdoc-openapi-maven-plugin.version>
-        <staffix.version>0.9.2</staffix.version>
+        <staffix.version>0.9.3-SNAPSHOT</staffix.version>
         <sonar.projectKey>lolaf-org_staffix-admin</sonar.projectKey>
         <sonar.coverage.jacoco.xmlReportPaths>
             ${maven.multiModuleProjectDirectory}/staffix-admin-coverage-report/target/site/jacoco-aggregate/jacoco.xml

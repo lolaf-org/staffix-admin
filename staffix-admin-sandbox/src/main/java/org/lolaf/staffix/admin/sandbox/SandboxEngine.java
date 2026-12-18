@@ -29,6 +29,7 @@ import org.lolaf.staffix.api.application.FixApplication;
 import org.lolaf.staffix.api.ha.HaSettings;
 import org.lolaf.staffix.api.monitoring.FixMonitoringConstants;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
+import org.lolaf.staffix.api.pipeline.MessagesPipelineSettings;
 import org.lolaf.staffix.api.session.FixSession.FixSessionType;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionSettings;
@@ -77,6 +78,7 @@ final class SandboxEngine {
     private final Map<String, Acceptor> acceptors = new LinkedHashMap<>();
     private final List<Initiator> initiators = new ArrayList<>();
     private FixMessagesStoreSettings messagesStore = MemoryMessageStoreSettings.builder().build();
+    private MessagesPipelineSettings messagesPipeline;
     private FixAlertsPublisherSettings alertsPublisher = Slf4jAlertsPublisherSettings.builder().build();
     private DataSource acceptorsSessionsDatabase;
     private Predicate<Session> sessionsInDatabase = session -> true;
@@ -164,6 +166,11 @@ final class SandboxEngine {
         return this;
     }
 
+    SandboxEngine messagesPipeline(MessagesPipelineSettings pipeline) {
+        messagesPipeline = pipeline;
+        return this;
+    }
+
     SandboxEngine alertsPublisher(FixAlertsPublisherSettings publisher) {
         alertsPublisher = publisher;
         return this;
@@ -225,6 +232,9 @@ final class SandboxEngine {
                         .rttLatencyEnabled(true)
                         .clockOffsetEnabled(true)
                         .build());
+        if (messagesPipeline != null) {
+            builder.messagesPipeline(messagesPipeline);
+        }
         Map<String, List<String>> acceptorsStores = new LinkedHashMap<>();
         acceptors.forEach((instanceId, acceptor) -> {
             List<FixSessionSettings> inDatabase = new ArrayList<>();
