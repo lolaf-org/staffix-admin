@@ -123,7 +123,7 @@ final class SimulatedEngine implements AdminApi {
     }
 
     /**
-     * A standby holds its sessions down without a Logout, and takes them up when it leads.
+     * A standby runs no session: it lists only their settings, and takes them up when it leads.
      */
     synchronized void setLeading(boolean leading) {
         standby = !leading;
@@ -242,11 +242,13 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized long getIncomingSeqNum(FixSessionId fixSessionId) {
+        requireLeading();
         return running(fixSessionId).incomingSeqNum;
     }
 
     @Override
     public synchronized long getOutgoingSeqNum(FixSessionId fixSessionId) {
+        requireLeading();
         return running(fixSessionId).outgoingSeqNum;
     }
 
@@ -362,6 +364,9 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized List<FixSession> getManagedFixSessions() {
+        if (standby) {
+            return List.of();
+        }
         return runningConfigs().stream()
                 .map(session -> SimulatedFixSession.of(session, this, () -> monitoring.context(session, this)))
                 .toList();
@@ -380,6 +385,9 @@ final class SimulatedEngine implements AdminApi {
     @Override
     public synchronized List<FixMeterDescriptor> getFixSessionMeters(FixSessionId fixSessionId) {
         SimulatedSession session = running(fixSessionId);
+        if (standby) {
+            return List.of();
+        }
         return monitoring.context(session, this).map(FixSessionsMonitoringContext::getMeterDescriptors).orElse(List.of());
     }
 
@@ -446,7 +454,7 @@ final class SimulatedEngine implements AdminApi {
 
     private SimulatedConnection connectionRunning(ProbeScope scope) {
         return connections.stream()
-                .filter(connection -> FixSessionProbeScope.of(connection.running().fixSessionId()).equals(scope))
+                .filter(connection -> !standby && FixSessionProbeScope.of(connection.running().fixSessionId()).equals(scope))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("The engine evaluates no probes of " + scope));
     }
@@ -475,6 +483,7 @@ final class SimulatedEngine implements AdminApi {
                 .filter(c -> c.type == FixSessionType.INITIATOR && c.hasConfig(fixSessionId))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("No initiator targets FIX session " + fixSessionId));
+        requireLeading();
         connection.switchTo(fixSessionId);
     }
 

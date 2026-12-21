@@ -23,7 +23,9 @@ import org.lolaf.staffix.api.ha.HaSessionStatus;
 import org.lolaf.staffix.api.ha.HaStatus;
 import org.lolaf.staffix.api.ha.LeaderElection.Role;
 import org.lolaf.staffix.api.ha.SwitchoverOutcome;
-import org.lolaf.staffix.api.session.FixSession;
+import org.lolaf.staffix.api.session.FixSessionId;
+import org.lolaf.staffix.api.session.FixSessionProbeScope;
+import org.lolaf.staffix.api.session.FixSessionSettings;
 
 import java.time.Duration;
 import java.util.List;
@@ -63,14 +65,27 @@ class SimulatedHaPairTest {
     }
 
     @Test
-    void theStandbyRefusesSessionActionsAndHoldsItsSessionsDown() {
+    void theStandbyListsNoSessionAndRefusesTheirActions() {
         ticksUntil(10);
-        FixSession onStandby = second.getManagedFixSessions().getFirst();
+        FixSessionId onLeader = first.getManagedFixSessions().getFirst().getFixSessionId();
 
-        assertThatThrownBy(() -> second.logonSession(onStandby.getFixSessionId()))
+        assertThat(second.getManagedFixSessions()).isEmpty();
+        assertThat(second.getManagedFixSessionsSettings()).extracting(FixSessionSettings::getFixSessionId).contains(onLeader);
+        assertThatThrownBy(() -> second.logonSession(onLeader))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("does not lead");
+        assertThatThrownBy(() -> second.getIncomingSeqNum(onLeader))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("does not lead");
+        assertThatThrownBy(() -> second.getProbeStates(FixSessionProbeScope.of(onLeader))).isInstanceOf(IllegalArgumentException.class);
         assertThat(second.runningConfigs()).noneMatch(session -> session.loggedIn);
         assertThat(first.runningConfigs()).anyMatch(session -> session.loggedIn);
+    }
+
+    @Test
+    void aSwitchoverMovesTheListedSessionsToTheNewLeader() {
+        a.switchover();
+
+        assertThat(first.getManagedFixSessions()).isEmpty();
+        assertThat(second.getManagedFixSessions()).isNotEmpty();
     }
 
     @Test
