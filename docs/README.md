@@ -15,6 +15,7 @@ command. Then come back here.
 | [Sessions](sessions.md) | What do the colours mean, and how do I log a session on, reset its numbers, edit its settings, send messages or see its availability? |
 | [Alerts](alerts.md) | Where do alerts show, what do their levels and states mean, and when can I clear one? |
 | [High availability](high-availability.md) | How do I see a pair of nodes, tell whether a session is protected, and switch over or take a node into maintenance? |
+| [Components](components.md) | What is an engine built with, and with which settings? |
 | [Metrics](metrics.md) | Which meters can I chart, and what sets the finest rate a chart can show? |
 | [Logs and trace](logs-and-trace.md) | How do I search FIX logs, decode a message, follow an order across engines, and what does a search cost the backend? |
 | [Security](security.md) | How do operators and engines log in, what does each role allow, what is audited, and how do I turn on TLS? |

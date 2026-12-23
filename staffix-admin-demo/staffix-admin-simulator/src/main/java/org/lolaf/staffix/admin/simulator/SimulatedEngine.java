@@ -16,6 +16,7 @@
 package org.lolaf.staffix.admin.simulator;
 
 import org.jspecify.annotations.Nullable;
+import org.lolaf.staffix.admin.http.HttpAdminApiSettings;
 import org.lolaf.staffix.api.ComponentProbeScope;
 import org.lolaf.staffix.api.FixInitiatorTarget;
 import org.lolaf.staffix.api.InstanceProvider;
@@ -40,6 +41,7 @@ import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionProbeScope;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
+import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.net.InetSocketAddress;
 import java.time.Instant;
@@ -75,6 +77,8 @@ final class SimulatedEngine implements AdminApi {
     private long ticks;
     @Nullable
     private SimulatedHaPair.Node ha;
+    @Nullable
+    private HttpAdminApiSettings adminApi;
     private boolean standby;
 
     SimulatedEngine(String engineId, List<SimulatedConnection> connections, List<FixMessagesLoggerSettings> loggers,
@@ -373,13 +377,24 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public List<FixMessagesLoggerSettings> getFixMessagesLoggersSettings() {
-        return loggers;
+    public synchronized List<InstanceProvider<?>> getComponentsSettings() {
+        List<InstanceProvider<?>> components = new ArrayList<>(loggers);
+        components.addAll(plugins);
+        components.add(FileMessageStoreSettings.builder().storageDirectoryPath("data/" + engineId + "/store").build());
+        if (adminApi != null) {
+            components.add(adminApi);
+        }
+        if (ha != null) {
+            components.add(ha.settings());
+        }
+        return components;
     }
 
-    @Override
-    public List<FixSessionsPluginSettings<?>> getFixSessionsPluginsSettings() {
-        return plugins;
+    /**
+     * The admin API this engine is served through, for it to list among its components.
+     */
+    synchronized void servedBy(HttpAdminApiSettings settings) {
+        adminApi = settings;
     }
 
     @Override

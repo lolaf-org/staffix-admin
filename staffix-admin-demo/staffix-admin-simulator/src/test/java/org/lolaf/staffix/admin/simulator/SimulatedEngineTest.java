@@ -29,6 +29,7 @@ import org.lolaf.staffix.api.session.FixSessionDesiredState;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionProbeScope;
 import org.lolaf.staffix.api.session.FixSessionSettings;
+import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 
 import java.util.List;
@@ -130,10 +131,12 @@ class SimulatedEngineTest {
     }
 
     @Test
-    void servesRealStaffixEmitterSettings() {
-        assertThat(paris.getFixMessagesLoggersSettings()).extracting(settings -> settings.getClass().getSimpleName())
-                .containsExactly("OtlpMessagesLoggerSettings", "OtlpMessagesLoggerSettings");
-        assertThat(paris.getFixSessionsPluginsSettings()).extracting(settings -> List.copyOf(settings.getPluginTypes()).getLast().getSimpleName())
+    void servesRealStaffixComponentSettings() {
+        assertThat(paris.getComponentsSettings()).extracting(settings -> settings.getClass().getSimpleName())
+                .containsExactly("OtlpMessagesLoggerSettings", "OtlpMessagesLoggerSettings",
+                        "OtlpMicrometerMonitoringManagerSettings", "AsyncFixSessionsPluginSettings", "FileMessageStoreSettings");
+        assertThat(paris.getComponentsSettings()).filteredOn(FixSessionsPluginSettings.class::isInstance)
+                .extracting(settings -> List.copyOf(((FixSessionsPluginSettings<?>) settings).getPluginTypes()).getLast().getSimpleName())
                 .containsOnly("FixSessionsMonitoringManager");
     }
 

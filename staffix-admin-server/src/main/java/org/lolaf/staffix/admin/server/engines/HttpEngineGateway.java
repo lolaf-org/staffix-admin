@@ -210,7 +210,7 @@ class HttpEngineGateway implements EngineGateway {
     }
 
     @Override
-    public JsonNode getEmitters(String engineId) {
+    public JsonNode getComponents(String engineId) {
         return call(engineId, HttpMethod.GET, List.of("components"), null, JsonNode.class);
     }
 

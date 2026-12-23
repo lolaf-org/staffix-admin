@@ -51,7 +51,7 @@ public class EngineEmitterSettings {
     private final LastAnswers<JsonNode> emitters;
 
     public EngineEmitterSettings(EngineGateway gateway, Clock clock) {
-        this.emitters = new LastAnswers<>(FRESH, clock, gateway::getEmitters);
+        this.emitters = new LastAnswers<>(FRESH, clock, gateway::getComponents);
     }
 
     public Optional<Logger> logger(String engineId, String instanceId) {

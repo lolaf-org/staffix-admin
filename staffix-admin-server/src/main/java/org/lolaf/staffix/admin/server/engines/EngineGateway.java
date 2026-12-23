@@ -91,10 +91,10 @@ public interface EngineGateway {
     List<ApplicationSetting> getApplicationSettings(SessionRef session);
 
     /**
-     * The engine's messages loggers and session plugins with their settings, as staffix's HTTP connector serves them
-     * ({@code GET components}); static for the engine's life.
+     * Every component the engine was built with, by kind, with its settings, as staffix's HTTP connector serves them
+     * ({@code GET components}), secrets masked; static for the engine's life.
      */
-    JsonNode getEmitters(String engineId);
+    JsonNode getComponents(String engineId);
 
     void logon(SessionRef session);
 

@@ -88,7 +88,7 @@ class SimulatedEngine {
                 .build();
     }
 
-    JsonNode getEmitters() {
+    JsonNode getComponents() {
         return SimulatedEmitters.of(connections.stream().map(SimulatedConnection::emitters).toList());
     }
 

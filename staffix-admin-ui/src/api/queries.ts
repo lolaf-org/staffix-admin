@@ -199,6 +199,17 @@ export function useSessionSettingsStores(engineId: string) {
   })
 }
 
+/**
+ * Every component the engine was built with, by kind. Static for the engine's life, but read again on each visit, as
+ * an engine may have restarted on another configuration.
+ */
+export function useEngineComponents(engineId: string) {
+  return useQuery({
+    queryKey: ['engineComponents', engineId],
+    queryFn: () => call(api.GET('/api/engines/{engineId}/components', enginePath(engineId))),
+  })
+}
+
 export type SessionComponents = Schemas['SessionComponents']
 
 /**

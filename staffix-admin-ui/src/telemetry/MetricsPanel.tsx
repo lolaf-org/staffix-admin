@@ -33,7 +33,7 @@ import { MetricTable } from './MetricTable'
 import { messageTypeName, plottedMessageTypes, rankedMessageTypes, SERIES_COUNT, seriesColors } from './series'
 import { useThemeMode } from '../theme/ThemeMode'
 import { TimeRangeSelector, type Period } from './TimeRangeSelector'
-import { durationSeconds, parseDuration } from '../settings/duration'
+import { durationLabel, durationSeconds } from '../settings/duration'
 
 const MESSAGES = 'messages'
 const MESSAGE_TYPE = 'fix.mt'
@@ -264,11 +264,6 @@ function Charts({ facets, format, height, marker }: ChartsProps) {
       </Flex>
     </Flex>
   )
-}
-
-function durationLabel(iso: string): string {
-  const duration = parseDuration(iso)
-  return duration ? `${duration.amount} ${duration.unit}` : iso
 }
 
 function orderedMeters(meters: Meter[]): Meter[] {

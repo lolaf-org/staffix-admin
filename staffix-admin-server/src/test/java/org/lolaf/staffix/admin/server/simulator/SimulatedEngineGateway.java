@@ -140,7 +140,7 @@ class SimulatedEngineGateway implements EngineGateway {
 
     @Override
     public SessionComponents getSessionComponents(String engineId) {
-        JsonNode emitters = getEmitters(engineId);
+        JsonNode emitters = getComponents(engineId);
         SessionComponents.SessionComponentsBuilder components = SessionComponents.builder()
                 .applicationFactory(SessionComponents.ApplicationFactory.builder().instanceId("default").applicationId("default").build())
                 .messagesStore("default")
@@ -160,8 +160,8 @@ class SimulatedEngineGateway implements EngineGateway {
     }
 
     @Override
-    public JsonNode getEmitters(String engineId) {
-        return engine(engineId).getEmitters();
+    public JsonNode getComponents(String engineId) {
+        return engine(engineId).getComponents();
     }
 
     @Override

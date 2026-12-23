@@ -13,6 +13,7 @@ nav:
       - sessions.md
       - alerts.md
       - high-availability.md
+      - components.md
       - metrics.md
       - logs-and-trace.md
   - Configuring:

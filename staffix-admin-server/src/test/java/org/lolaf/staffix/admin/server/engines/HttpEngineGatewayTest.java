@@ -238,6 +238,7 @@ class HttpEngineGatewayTest {
             case "dictionaries/default-FIX.4.4" -> "<fix/>".getBytes(StandardCharsets.UTF_8);
             case "session-settings-stores" -> "[{\"instanceId\":\"main\",\"persistent\":true}]".getBytes(StandardCharsets.UTF_8);
             case "session-components" -> SESSION_COMPONENTS.getBytes(StandardCharsets.UTF_8);
+            case "components" -> "{\"messagesStores\":[{\"type\":\"FileMessageStoreSettings\"}]}".getBytes(StandardCharsets.UTF_8);
             case "schemas/session-settings" -> "{\"type\":\"object\"}".getBytes(StandardCharsets.UTF_8);
             case "sessions/alpha/trading/application-settings" ->
                     "[{\"id\":\"logon.password\",\"secret\":true}]".getBytes(StandardCharsets.UTF_8);
@@ -898,6 +899,7 @@ class HttpEngineGatewayTest {
         assertThat(gateway.listSessionSettingsStores("alpha-engine"))
                 .containsExactly(SessionSettingsStore.builder().instanceId("main").persistent(true).build());
         assertThat(gateway.getSessionSettingsSchema("alpha-engine").path("type").asString()).isEqualTo("object");
+        assertThat(gateway.getComponents("alpha-engine").at("/messagesStores/0/type").asString()).isEqualTo("FileMessageStoreSettings");
         assertThat(gateway.getSessionComponents("alpha-engine")).isEqualTo(SessionComponents.builder()
                 .applicationFactory(SessionComponents.ApplicationFactory.builder().instanceId("default").applicationId("orders").build())
                 .messagesStore("default")

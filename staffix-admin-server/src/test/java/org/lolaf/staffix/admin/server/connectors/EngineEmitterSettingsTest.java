@@ -54,8 +54,8 @@ class EngineEmitterSettingsTest {
     private final EngineEmitterSettings settings = new EngineEmitterSettings(gateway, Clock.fixed(Instant.parse("2026-10-03T08:00:00Z"), ZoneOffset.UTC));
 
     EngineEmitterSettingsTest() {
-        when(gateway.getEmitters("alpha")).thenReturn(JsonMapper.builder().build().readTree(EMITTERS));
-        when(gateway.getEmitters("beta")).thenThrow(GatewayException.unknownEngine("beta"));
+        when(gateway.getComponents("alpha")).thenReturn(JsonMapper.builder().build().readTree(EMITTERS));
+        when(gateway.getComponents("beta")).thenThrow(GatewayException.unknownEngine("beta"));
     }
 
     @Test
