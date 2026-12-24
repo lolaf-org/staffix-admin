@@ -24,7 +24,6 @@ import org.lolaf.staffix.admin.sandbox.Traffic.Quoter;
 import org.lolaf.staffix.admin.sandbox.Traffic.Requester;
 import org.lolaf.staffix.admin.sandbox.fix44.msg.MessageTypes;
 import org.lolaf.staffix.alerting.alertmanager.AlertmanagerAlertsPublisherSettings;
-import org.lolaf.staffix.stores.messages.jdbc.JdbcMessageStoreSettings;
 
 import java.net.URI;
 import java.time.Duration;
@@ -74,7 +73,7 @@ public final class SandboxApplication {
         DropCopy venueXDropCopy = new DropCopy(traffic, newsInterval);
         SandboxDatabase venueXDatabase = new SandboxDatabase(settings, "venue_x");
         SandboxEngine venueX = new SandboxEngine("venue-x", settings)
-                .messagesStore(jdbcStore(venueXDatabase))
+                .messagesIn(venueXDatabase.dataSource())
                 .alertsPublisher(alertmanager(settings))
                 .acceptorsSessionsIn(venueXDatabase.dataSource())
                 .acceptor("venue-x-gateway", VENUE_X_PORT,
@@ -91,12 +90,6 @@ public final class SandboxApplication {
         }, "sandbox-shutdown"));
         log.info("Sandbox running: engines announce to {}, telemetry goes to {}, venues store in {} and alert {}",
                 settings.consoleUrl(), settings.otlpUrl(), settings.jdbcUrl(), settings.alertmanagerUrl());
-    }
-
-    static JdbcMessageStoreSettings jdbcStore(SandboxDatabase database) {
-        return JdbcMessageStoreSettings.builder()
-                .dataSource(database.dataSource())
-                .build();
     }
 
     static AlertmanagerAlertsPublisherSettings alertmanager(SandboxSettings settings) {

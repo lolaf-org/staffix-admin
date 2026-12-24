@@ -15,7 +15,10 @@
  */
 package org.lolaf.staffix.admin.simulator;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.lolaf.staffix.api.ObjectRef;
+import org.lolaf.staffix.api.ObjectRegistry;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringContext;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
 import org.lolaf.staffix.api.session.FixSessionId;
@@ -41,6 +44,8 @@ final class SimulatedMonitoring {
     static final String VENUE = "venue";
     static final List<String> VENUES = List.of("xpar", "xlon");
 
+    private static final ObjectRef<MeterRegistry> METERS = ObjectRef.of("meters", MeterRegistry.class);
+
     private final String engineId;
     private final Map<String, MicrometerMonitoringManager> managers = new HashMap<>();
     private final Map<FixSessionId, Optional<FixSessionsMonitoringContext>> contexts = new HashMap<>();
@@ -51,8 +56,8 @@ final class SimulatedMonitoring {
             FixSessionsPluginSettings<?> settings = plugin instanceof AsyncFixSessionsPluginSettings async ? async.getDelegateSettings() : plugin;
             if (settings instanceof MicrometerMonitoringManagerSettings micrometer) {
                 MicrometerMonitoringManager manager = new MicrometerMonitoringManager(micrometer.toBuilder()
-                        .meterRegistrySupplier(SimpleMeterRegistry::new)
-                        .build());
+                        .meterRegistry(METERS)
+                        .build(), ObjectRegistry.of(Map.of(METERS.getName(), new SimpleMeterRegistry())));
                 manager.start();
                 managers.put(plugin.getInstanceId(), manager);
             }

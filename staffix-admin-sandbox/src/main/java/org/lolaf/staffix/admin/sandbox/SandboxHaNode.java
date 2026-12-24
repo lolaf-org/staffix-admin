@@ -82,7 +82,7 @@ public class SandboxHaNode {
         // only once the tables exist, or a start that cannot reach Postgres makes the next one skip creating them
         Path queueDirectory = Files.createDirectories(directory.resolve("queues"));
         SandboxEngine engine = new SandboxEngine(engineId, settings)
-                .messagesStore(SandboxApplication.jdbcStore(database))
+                .messagesIn(database.dataSource())
                 .messagesPipeline(AsyncMessagesPipelineSettings.builder()
                         .queue(AsyncQueueSettings.builder().directory(queueDirectory.toString()).build())
                         .storeReader(StoreReaderSettings.builder().eventsBatching(EVENTS_BATCHING).build())

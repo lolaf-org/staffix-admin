@@ -22,6 +22,7 @@ import org.lolaf.staffix.alerting.slf4j.Slf4jAlertsPublisherSettings;
 import org.lolaf.staffix.api.FixAcceptorBuilder;
 import org.lolaf.staffix.api.FixEngine;
 import org.lolaf.staffix.api.FixEngineBuilder;
+import org.lolaf.staffix.api.ObjectRef;
 import org.lolaf.staffix.api.FixInitiatorBuilder;
 import org.lolaf.staffix.api.FixInitiatorTarget;
 import org.lolaf.staffix.api.alerting.FixAlertsPublisherSettings;
@@ -38,12 +39,12 @@ import org.lolaf.staffix.api.session.FixSessionSettings.HaSessionSettings.Replic
 import org.lolaf.staffix.api.session.FixSessionSettings.SessionScheduleSettings;
 import org.lolaf.staffix.api.session.FixSessionsSettingsStore;
 import org.lolaf.staffix.api.session.FixSessionsSettingsStoreSettings;
-import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
 import org.lolaf.staffix.api.version.FixApplVerID;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 import org.lolaf.staffix.application.factories.simple.SimpleApplicationFactorySettings;
 import org.lolaf.staffix.monitoring.micrometer.otlp.OtlpMicrometerMonitoringManagerSettings;
 import org.lolaf.staffix.stores.loggers.otlp.OtlpMessagesLoggerSettings;
+import org.lolaf.staffix.stores.messages.jdbc.JdbcMessageStoreSettings;
 import org.lolaf.staffix.stores.messages.memory.MemoryMessageStoreSettings;
 import org.lolaf.staffix.stores.sessions.jdbc.JdbcSessionsSettingsStoreSettings;
 import org.lolaf.staffix.stores.sessions.memory.MemorySessionsSettingsStoreSettings;
@@ -71,13 +72,14 @@ import java.util.function.Predicate;
 final class SandboxEngine {
 
     static final String METRICS = "metrics";
+    private static final ObjectRef<DataSource> MESSAGES = ObjectRef.of("messages", DataSource.class);
     private static final Duration CONNECTION_RETRY = Duration.ofSeconds(1);
 
     private final String engineId;
     private final SandboxSettings settings;
     private final Map<String, Acceptor> acceptors = new LinkedHashMap<>();
     private final List<Initiator> initiators = new ArrayList<>();
-    private FixMessagesStoreSettings messagesStore = MemoryMessageStoreSettings.builder().build();
+    private DataSource messagesDatabase;
     private MessagesPipelineSettings messagesPipeline;
     private FixAlertsPublisherSettings alertsPublisher = Slf4jAlertsPublisherSettings.builder().build();
     private DataSource acceptorsSessionsDatabase;
@@ -161,8 +163,8 @@ final class SandboxEngine {
         return this;
     }
 
-    SandboxEngine messagesStore(FixMessagesStoreSettings store) {
-        messagesStore = store;
+    SandboxEngine messagesIn(DataSource database) {
+        messagesDatabase = database;
         return this;
     }
 
@@ -212,7 +214,6 @@ final class SandboxEngine {
                                 .build())
                         .build())
                 .highAvailability(highAvailability)
-                .fixMessagesStore(messagesStore)
                 .fixAlertsPublisher(alertsPublisher)
                 .fixMessagesLogger(OtlpMessagesLoggerSettings.builder()
                         .otlpEndpointUrl(settings.otlpUrl())
@@ -232,6 +233,12 @@ final class SandboxEngine {
                         .rttLatencyEnabled(true)
                         .clockOffsetEnabled(true)
                         .build());
+        if (messagesDatabase == null) {
+            builder.fixMessagesStore(MemoryMessageStoreSettings.builder().build());
+        } else {
+            builder.registerObject(MESSAGES, messagesDatabase)
+                    .fixMessagesStore(JdbcMessageStoreSettings.builder().dataSource(MESSAGES).build());
+        }
         if (messagesPipeline != null) {
             builder.messagesPipeline(messagesPipeline);
         }
