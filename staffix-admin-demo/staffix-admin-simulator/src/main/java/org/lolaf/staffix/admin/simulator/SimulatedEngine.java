@@ -15,6 +15,7 @@
  */
 package org.lolaf.staffix.admin.simulator;
 
+import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.lolaf.staffix.admin.http.HttpAdminApiSettings;
 import org.lolaf.staffix.api.ComponentProbeScope;
@@ -30,6 +31,8 @@ import org.lolaf.staffix.api.alerting.ProbeScope;
 import org.lolaf.staffix.api.alerting.ProbeState;
 import org.lolaf.staffix.api.alerting.ProbesListener;
 import org.lolaf.staffix.api.alerting.ScopedProbeState;
+import org.lolaf.staffix.api.components.ComponentDefinition;
+import org.lolaf.staffix.api.components.EngineComponent;
 import org.lolaf.staffix.api.ha.HaAdmin;
 import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
@@ -65,12 +68,14 @@ import java.util.stream.Stream;
 final class SimulatedEngine implements AdminApi {
 
     private static final String SETTINGS_STORE = "simulated";
+    private static final String COMPONENTS_STORE = "simulated";
     private static final ProbeScope HA_SCOPE = ComponentProbeScope.of("ha");
 
     private final String engineId;
     private final List<SimulatedConnection> connections;
     private final List<FixMessagesLoggerSettings> loggers;
     private final List<FixSessionsPluginSettings<?>> plugins;
+    private final FileMessageStoreSettings messagesStore;
     private final SimulatedMonitoring monitoring;
     private final Map<SimulatedConnection, SimulatedProbes> probes = new LinkedHashMap<>();
     private final List<ProbesListener> probesListeners = new CopyOnWriteArrayList<>();
@@ -87,6 +92,7 @@ final class SimulatedEngine implements AdminApi {
         this.connections = new ArrayList<>(connections);
         this.loggers = List.copyOf(loggers);
         this.plugins = List.copyOf(plugins);
+        this.messagesStore = FileMessageStoreSettings.builder().storageDirectoryPath("data/" + engineId + "/store").build();
         this.monitoring = new SimulatedMonitoring(engineId, plugins);
     }
 
@@ -378,9 +384,8 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized List<InstanceProvider<?>> getComponentsSettings() {
-        List<InstanceProvider<?>> components = new ArrayList<>(loggers);
-        components.addAll(plugins);
-        components.add(FileMessageStoreSettings.builder().storageDirectoryPath("data/" + engineId + "/store").build());
+        List<InstanceProvider<?>> components = getComponents().stream().map(EngineComponent::getSettings)
+                .collect(Collectors.toCollection(ArrayList::new));
         if (adminApi != null) {
             components.add(adminApi);
         }
@@ -388,6 +393,59 @@ final class SimulatedEngine implements AdminApi {
             components.add(ha.settings());
         }
         return components;
+    }
+
+    @Override
+    public List<EngineComponent> getComponents() {
+        return Stream.of(loggers, plugins, List.of(messagesStore)).flatMap(List::stream)
+                .<EngineComponent>map(SimulatedComponent::new).toList();
+    }
+
+    @Override
+    public List<String> getComponentsStoresInstanceIds() {
+        return List.of(COMPONENTS_STORE);
+    }
+
+    @Override
+    public boolean isComponentsStorePersistent(String instanceId) {
+        if (!COMPONENTS_STORE.equals(instanceId)) {
+            throw new IllegalArgumentException("No components store '" + instanceId + "' within " + getComponentsStoresInstanceIds());
+        }
+        return false;
+    }
+
+    @Override
+    public void addComponent(String componentsStoreInstanceId, ComponentDefinition component) {
+        throw componentsNeverChange();
+    }
+
+    @Override
+    public void replaceComponent(ComponentDefinition component, boolean restartLiveSessions, boolean acceptMessagesLoss) {
+        throw componentsNeverChange();
+    }
+
+    @Override
+    public void removeComponent(ComponentDefinition component) {
+        throw componentsNeverChange();
+    }
+
+    private static IllegalStateException componentsNeverChange() {
+        return new IllegalStateException("A simulated engine's components do not change");
+    }
+
+    @Value
+    private static class SimulatedComponent implements EngineComponent {
+        InstanceProvider<?> settings;
+
+        @Override
+        public Optional<String> getDocument() {
+            return Optional.empty();
+        }
+
+        @Override
+        public String getComponentsStoreInstanceId() {
+            return COMPONENTS_STORE;
+        }
     }
 
     /**

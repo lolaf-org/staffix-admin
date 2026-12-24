@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.lolaf.staffix.api.FixDictionaryId;
 import org.lolaf.staffix.api.admin.AdminApi;
 import org.lolaf.staffix.api.admin.FixInitiatorTargets;
+import org.lolaf.staffix.api.components.EngineComponent;
 import org.lolaf.staffix.api.alerting.ProbeId;
 import org.lolaf.staffix.api.alerting.ProbeScope;
 import org.lolaf.staffix.api.monitoring.FixMeterDescriptor;
@@ -138,6 +139,14 @@ class SimulatedEngineTest {
         assertThat(paris.getComponentsSettings()).filteredOn(FixSessionsPluginSettings.class::isInstance)
                 .extracting(settings -> List.copyOf(((FixSessionsPluginSettings<?>) settings).getPluginTypes()).getLast().getSimpleName())
                 .containsOnly("FixSessionsMonitoringManager");
+    }
+
+    @Test
+    void namesTheStoreHoldingItsComponentsWhichDoNotChange() {
+        assertThat(paris.getComponents()).hasSize(5).allSatisfy(component ->
+                assertThat(paris.isComponentsStorePersistent(component.getComponentsStoreInstanceId())).isFalse());
+        EngineComponent component = paris.getComponents().getFirst();
+        assertThatThrownBy(() -> paris.removeComponent(component)).isInstanceOf(IllegalStateException.class);
     }
 
     private FixSessionSettings settingsOf(String group, String name) {
