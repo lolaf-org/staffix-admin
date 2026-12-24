@@ -43,6 +43,7 @@ import org.lolaf.staffix.api.version.FixApplVerID;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 import org.lolaf.staffix.application.factories.simple.SimpleApplicationFactorySettings;
 import org.lolaf.staffix.monitoring.micrometer.otlp.OtlpMicrometerMonitoringManagerSettings;
+import org.lolaf.staffix.stores.components.memory.MemoryComponentsStoreSettings;
 import org.lolaf.staffix.stores.loggers.otlp.OtlpMessagesLoggerSettings;
 import org.lolaf.staffix.stores.messages.jdbc.JdbcMessageStoreSettings;
 import org.lolaf.staffix.stores.messages.memory.MemoryMessageStoreSettings;
@@ -213,7 +214,8 @@ final class SandboxEngine {
                                 .interval(Duration.ofSeconds(10))
                                 .build())
                         .build())
-                .highAvailability(highAvailability)
+                .highAvailability(highAvailability);
+        MemoryComponentsStoreSettings.MemoryComponentsStoreSettingsBuilder components = MemoryComponentsStoreSettings.builder()
                 .fixAlertsPublisher(alertsPublisher)
                 .fixMessagesLogger(OtlpMessagesLoggerSettings.builder()
                         .otlpEndpointUrl(settings.otlpUrl())
@@ -234,14 +236,15 @@ final class SandboxEngine {
                         .clockOffsetEnabled(true)
                         .build());
         if (messagesDatabase == null) {
-            builder.fixMessagesStore(MemoryMessageStoreSettings.builder().build());
+            components.fixMessagesStore(MemoryMessageStoreSettings.builder().build());
         } else {
-            builder.registerObject(MESSAGES, messagesDatabase)
-                    .fixMessagesStore(JdbcMessageStoreSettings.builder().dataSource(MESSAGES).build());
+            builder.registerObject(MESSAGES, messagesDatabase);
+            components.fixMessagesStore(JdbcMessageStoreSettings.builder().dataSource(MESSAGES).build());
         }
         if (messagesPipeline != null) {
-            builder.messagesPipeline(messagesPipeline);
+            components.messagesPipeline(messagesPipeline);
         }
+        builder.componentsStore(components.build());
         Map<String, List<String>> acceptorsStores = new LinkedHashMap<>();
         acceptors.forEach((instanceId, acceptor) -> {
             List<FixSessionSettings> inDatabase = new ArrayList<>();
