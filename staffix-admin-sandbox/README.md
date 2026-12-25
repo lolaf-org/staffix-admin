@@ -126,6 +126,9 @@ empty. Edit a row by hand and reload the store from the console to see the chang
 (cd staffix-admin-sandbox/docker && docker compose exec postgres psql -U staffix -c "drop table venue_x.fix_sessions_settings")
 ```
 
+Every engine registers several log filters, store filters and log obfuscators, and those storing in Postgres their data
+source under two names (`SandboxObjects`, `SandboxEngine`), for the console to offer in its Components tab.
+
 Both sides of each connection are separate engines: switching `alpha-bank`'s `venue-x.trading` to its backup turns
 it red, and logging a session out on one side shows the other side lose it.
 

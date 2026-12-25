@@ -74,6 +74,7 @@ final class SandboxEngine {
 
     static final String METRICS = "metrics";
     private static final ObjectRef<DataSource> MESSAGES = ObjectRef.of("messages", DataSource.class);
+    private static final ObjectRef<DataSource> SAME_MESSAGES = ObjectRef.of("messagesOtherName", DataSource.class);
     private static final Duration CONNECTION_RETRY = Duration.ofSeconds(1);
 
     private final String engineId;
@@ -239,11 +240,13 @@ final class SandboxEngine {
             components.fixMessagesStore(MemoryMessageStoreSettings.builder().build());
         } else {
             builder.registerObject(MESSAGES, messagesDatabase);
+            builder.registerObject(SAME_MESSAGES, messagesDatabase);
             components.fixMessagesStore(JdbcMessageStoreSettings.builder().dataSource(MESSAGES).build());
         }
         if (messagesPipeline != null) {
             components.messagesPipeline(messagesPipeline);
         }
+        SandboxObjects.register(builder);
         builder.componentsStore(components.build());
         Map<String, List<String>> acceptorsStores = new LinkedHashMap<>();
         acceptors.forEach((instanceId, acceptor) -> {
