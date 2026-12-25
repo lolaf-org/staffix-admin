@@ -23,7 +23,7 @@ connector of a kind no bundled plugin provides, such as one of your own, is acce
 |---|---|---|
 | `staffix.admin.data-dir` | `data` | Where `console.yaml` is kept, relative to the working directory |
 | `staffix.admin.engine-heartbeat-timeout` | `90s` | An engine silent for longer is shown unreachable; several times the engines' announce interval, so one lost announcement does not flag it |
-| `staffix.admin.engine-request-timeout` | `5s` | How long a call to an engine may take, connecting included, before the operator is told it did not answer |
+| `staffix.admin.engine-request-timeout` | `5s` | How long a call to an engine may take, connecting included, before the operator is told it did not answer; a switchover and a change of components are given longer |
 | `staffix.admin.engine-ssl-bundle` | | A Spring Boot SSL bundle whose truststore trusts the engines' HTTPS certificates; unset uses the JVM's default truststore |
 | `staffix.admin.require-engine-tls` | `false` | Refuses engines announcing a plain `http` URL; turn it on in production |
 

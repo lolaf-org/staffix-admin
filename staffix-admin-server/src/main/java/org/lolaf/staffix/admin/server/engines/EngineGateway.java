@@ -91,10 +91,47 @@ public interface EngineGateway {
     List<ApplicationSetting> getApplicationSettings(SessionRef session);
 
     /**
-     * Every component the engine was built with, by kind, with its settings, as staffix's HTTP connector serves them
-     * ({@code GET components}), secrets masked; static for the engine's life.
+     * Every component the engine has now, by kind, with its settings, as staffix's HTTP connector serves them
+     * ({@code GET components}), secrets masked.
      */
     JsonNode getComponents(String engineId);
+
+    /**
+     * The types of component the engine can add while it runs.
+     */
+    List<ComponentType> listComponentTypes(String engineId);
+
+    /**
+     * The JSON Schema of the documents of a type of component, each setting described, with its guide.
+     *
+     * @throws GatewayException not found for a type that does not describe itself, or that the engine does not have
+     */
+    JsonNode getComponentSchema(String engineId, String type);
+
+    /**
+     * A document of the component's schema, secrets masked and placeholders as written.
+     */
+    JsonNode getComponent(ComponentRef component);
+
+    /**
+     * Replaces a component in the engine and in the components store holding it.
+     *
+     * @param document           a masked secret, or a placeholder sent back as it was, keeps the component's value
+     * @param restart            true restarts the live sessions using it now, false moves each when it next connects
+     * @param acceptMessagesLoss true to replace a message store by one that does not store in the same place
+     * @throws GatewayException a conflict when the engine refuses it, or when it is replaced but sessions failed to restart
+     */
+    void replaceComponent(ComponentRef component, JsonNode document, boolean restart, boolean acceptMessagesLoss);
+
+    /**
+     * @throws GatewayException a conflict while a session uses it, or when the engine cannot do without it
+     */
+    void removeComponent(ComponentRef component);
+
+    /**
+     * Starts a component and saves it to one of the engine's components stores; sessions can then name it.
+     */
+    void addComponent(String engineId, String componentsStore, JsonNode document);
 
     void logon(SessionRef session);
 

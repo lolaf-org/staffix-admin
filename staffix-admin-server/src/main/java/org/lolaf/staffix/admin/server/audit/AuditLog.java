@@ -66,6 +66,16 @@ public class AuditLog {
     }
 
     /**
+     * As {@link #record(SessionRef, String, Runnable)}, for an action on an engine as a whole.
+     */
+    public void record(String engineId, String operation, Runnable action) {
+        record(engineId, operation, () -> {
+            action.run();
+            return operation;
+        }, done -> done);
+    }
+
+    /**
      * For an action whose outcome describes it, such as what a save changed; {@code attempted} describes a failure.
      */
     public <T> T record(String attempted, Supplier<T> action, Function<T, String> done) {

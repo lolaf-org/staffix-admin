@@ -15,7 +15,6 @@
  */
 package org.lolaf.staffix.admin.simulator;
 
-import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.lolaf.staffix.admin.http.HttpAdminApiSettings;
 import org.lolaf.staffix.api.ComponentProbeScope;
@@ -25,6 +24,7 @@ import org.lolaf.staffix.api.admin.AdminApi;
 import org.lolaf.staffix.api.admin.FixAcceptorSessions;
 import org.lolaf.staffix.api.admin.FixInitiatorTargets;
 import org.lolaf.staffix.api.admin.FixSessionComponents;
+import org.lolaf.staffix.api.alerting.FixAlertsPublisherSettings;
 import org.lolaf.staffix.api.alerting.ProbeDefinition;
 import org.lolaf.staffix.api.alerting.ProbeId;
 import org.lolaf.staffix.api.alerting.ProbeScope;
@@ -72,14 +72,11 @@ import java.util.stream.Stream;
 final class SimulatedEngine implements AdminApi {
 
     private static final String SETTINGS_STORE = "simulated";
-    private static final String COMPONENTS_STORE = "simulated";
     private static final ProbeScope HA_SCOPE = ComponentProbeScope.of("ha");
 
     private final String engineId;
     private final List<SimulatedConnection> connections;
-    private final List<FixMessagesLoggerSettings> loggers;
-    private final List<FixSessionsPluginSettings<?>> plugins;
-    private final FileMessageStoreSettings messagesStore;
+    private final SimulatedComponents components;
     private final SimulatedMonitoring monitoring;
     private final Map<SimulatedConnection, SimulatedProbes> probes = new LinkedHashMap<>();
     private final List<ProbesListener> probesListeners = new CopyOnWriteArrayList<>();
@@ -94,9 +91,10 @@ final class SimulatedEngine implements AdminApi {
                     List<FixSessionsPluginSettings<?>> plugins) {
         this.engineId = engineId;
         this.connections = new ArrayList<>(connections);
-        this.loggers = List.copyOf(loggers);
-        this.plugins = List.copyOf(plugins);
-        this.messagesStore = FileMessageStoreSettings.builder().storageDirectoryPath("data/" + engineId + "/store").build();
+        List<InstanceProvider<?>> declared = new ArrayList<>(loggers);
+        declared.addAll(plugins);
+        declared.add(FileMessageStoreSettings.builder().storageDirectoryPath("data/" + engineId + "/store").build());
+        this.components = new SimulatedComponents(declared, SimulationScenario.OBJECTS);
         this.monitoring = new SimulatedMonitoring(engineId, plugins);
     }
 
@@ -394,42 +392,30 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized List<InstanceProvider<?>> getComponentsSettings() {
-        List<InstanceProvider<?>> components = getComponents().stream().map(EngineComponent::getSettings)
+        List<InstanceProvider<?>> settings = getComponents().stream().map(EngineComponent::getSettings)
                 .collect(Collectors.toCollection(ArrayList::new));
         if (adminApi != null) {
-            components.add(adminApi);
+            settings.add(adminApi);
         }
         if (ha != null) {
-            components.add(ha.settings());
+            settings.add(ha.settings());
         }
-        return components;
+        return settings;
     }
 
     @Override
     public List<EngineComponent> getComponents() {
-        return Stream.of(loggers, plugins, List.of(messagesStore)).flatMap(List::stream)
-                .<EngineComponent>map(SimulatedComponent::new).toList();
+        return components.all();
     }
 
     @Override
     public synchronized List<FixSessionId> getSessionsUsing(ComponentDefinition component) {
         return connections.stream()
-                .map(connection -> connection.main().settings)
-                .filter(settings -> names(settings, component.getSettings()))
+                .map(connection -> connection.main().storedSettings())
+                .filter(settings -> SimulatedComponents.chooses(settings, component.getSettings()))
                 .map(FixSessionSettings::getFixSessionId)
                 .sorted(Comparator.comparing(FixSessionId::getQualifiedName))
                 .toList();
-    }
-
-    private static boolean names(FixSessionSettings session, InstanceProvider<?> component) {
-        String instanceId = component.getInstanceId();
-        return switch (component) {
-            case FixMessagesStoreSettings store -> instanceId.equals(session.getFixMessageStoreInstanceId());
-            case FixMessagesLoggerSettings logger -> instanceId.equals(session.getFixMessageLoggerInstanceId());
-            case FixSessionsPluginSettings<?> plugin -> plugin.getPluginTypes().stream()
-                    .anyMatch(type -> instanceId.equals(session.getFixSessionPluginsInstanceIds().get(type)));
-            default -> false;
-        };
     }
 
     @Override
@@ -439,7 +425,7 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public List<String> getComponentsStoresInstanceIds() {
-        return List.of(COMPONENTS_STORE);
+        return List.of(SimulatedComponents.STORE);
     }
 
     @Override
@@ -455,43 +441,43 @@ final class SimulatedEngine implements AdminApi {
     }
 
     private void requireKnownComponentsStore(String instanceId) {
-        if (!COMPONENTS_STORE.equals(instanceId)) {
+        if (!SimulatedComponents.STORE.equals(instanceId)) {
             throw new IllegalArgumentException("No components store '" + instanceId + "' within " + getComponentsStoresInstanceIds());
         }
     }
 
     @Override
-    public void addComponent(String componentsStoreInstanceId, ComponentDefinition component) {
-        throw componentsNeverChange();
+    public synchronized void addComponent(String componentsStoreInstanceId, ComponentDefinition component) {
+        requireKnownComponentsStore(componentsStoreInstanceId);
+        components.add(component, storedSettings());
+        applyChangeOf(component, false);
     }
 
     @Override
-    public void replaceComponent(ComponentDefinition component, boolean restartLiveSessions, boolean acceptMessagesLoss) {
-        throw componentsNeverChange();
+    public synchronized void replaceComponent(ComponentDefinition component, boolean restartLiveSessions, boolean acceptMessagesLoss) {
+        components.replace(component, acceptMessagesLoss, storedSettings());
+        applyChangeOf(component, restartLiveSessions);
     }
 
     @Override
-    public void removeComponent(ComponentDefinition component) {
-        throw componentsNeverChange();
+    public synchronized void removeComponent(ComponentDefinition component) {
+        components.remove(component, storedSettings(), getManagedFixSessionsSettings());
+        monitoring.use(plugins());
     }
 
-    private static IllegalStateException componentsNeverChange() {
-        return new IllegalStateException("A simulated engine's components do not change");
+    private List<FixSessionSettings> storedSettings() {
+        return connections.stream().map(connection -> connection.main().storedSettings()).toList();
     }
 
-    @Value
-    private static class SimulatedComponent implements EngineComponent {
-        InstanceProvider<?> settings;
+    private void applyChangeOf(ComponentDefinition component, boolean restart) {
+        monitoring.use(plugins());
+        connections.stream()
+                .filter(connection -> SimulatedComponents.chooses(connection.main().storedSettings(), component.getSettings()))
+                .forEach(connection -> connection.configs.forEach(config -> config.rebuild(restart)));
+    }
 
-        @Override
-        public Optional<String> getDocument() {
-            return Optional.empty();
-        }
-
-        @Override
-        public String getComponentsStoreInstanceId() {
-            return COMPONENTS_STORE;
-        }
+    private List<FixSessionsPluginSettings<?>> plugins() {
+        return components.settingsOf(FixSessionsPluginSettings.class).<FixSessionsPluginSettings<?>>map(plugin -> plugin).toList();
     }
 
     /**
@@ -580,25 +566,26 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public Set<String> getObjectsNames(Class<?> type) {
-        return Set.of();
+        return SimulationScenario.OBJECTS.getNames(type);
     }
 
     @Override
     public FixSessionComponents getFixSessionComponents() {
-        FixSessionComponents.FixSessionComponentsBuilder components = FixSessionComponents.builder()
+        FixSessionComponents.FixSessionComponentsBuilder names = FixSessionComponents.builder()
                 .applicationFactory(FixSessionComponents.ApplicationFactory.builder()
                         .instanceId(InstanceProvider.DEFAULT_INSTANCE_ID)
                         .applicationId(InstanceProvider.DEFAULT_INSTANCE_ID)
                         .applicationId("drop-copy")
                         .build())
-                .messagesStore(InstanceProvider.DEFAULT_INSTANCE_ID)
                 .messagesPipeline(InstanceProvider.DEFAULT_INSTANCE_ID);
-        loggers.forEach(logger -> components.messagesLogger(logger.getInstanceId()));
-        plugins.forEach(plugin -> components.sessionsPlugin(FixSessionComponents.SessionsPlugin.builder()
+        components.settingsOf(FixMessagesStoreSettings.class).forEach(store -> names.messagesStore(store.getInstanceId()));
+        components.settingsOf(FixMessagesLoggerSettings.class).forEach(logger -> names.messagesLogger(logger.getInstanceId()));
+        components.settingsOf(FixAlertsPublisherSettings.class).forEach(publisher -> names.alertsPublisher(publisher.getInstanceId()));
+        plugins().forEach(plugin -> names.sessionsPlugin(FixSessionComponents.SessionsPlugin.builder()
                 .instanceId(plugin.getInstanceId())
                 .pluginTypes(plugin.getPluginTypes())
                 .build()));
-        return components.build();
+        return names.build();
     }
 
     @Override

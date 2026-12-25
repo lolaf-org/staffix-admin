@@ -19,6 +19,8 @@ import org.jspecify.annotations.Nullable;
 import org.lolaf.staffix.admin.server.alerts.ActiveAlert;
 import org.lolaf.staffix.admin.server.alerts.SessionProbe;
 import org.lolaf.staffix.admin.server.dictionaries.DictionaryRef;
+import org.lolaf.staffix.admin.server.engines.ComponentRef;
+import org.lolaf.staffix.admin.server.engines.ComponentType;
 import org.lolaf.staffix.admin.server.engines.EngineGateway;
 import org.lolaf.staffix.admin.server.engines.GatewayException;
 import org.lolaf.staffix.admin.server.engines.SessionRef;
@@ -162,6 +164,40 @@ class SimulatedEngineGateway implements EngineGateway {
     @Override
     public JsonNode getComponents(String engineId) {
         return engine(engineId).getComponents();
+    }
+
+    @Override
+    public List<ComponentType> listComponentTypes(String engineId) {
+        engine(engineId);
+        return List.of(ComponentType.builder().type("MemoryMessageStoreSettings").kind("messages-store").described(true).build());
+    }
+
+    @Override
+    public JsonNode getComponentSchema(String engineId, String type) {
+        engine(engineId);
+        return JsonNodeFactory.instance.objectNode().put("type", "object");
+    }
+
+    @Override
+    public JsonNode getComponent(ComponentRef component) {
+        engine(component.getEngineId());
+        throw GatewayException.notFound("The simulator has no " + component + " that can change");
+    }
+
+    @Override
+    public void replaceComponent(ComponentRef component, JsonNode document, boolean restart, boolean acceptMessagesLoss) {
+        getComponent(component);
+    }
+
+    @Override
+    public void removeComponent(ComponentRef component) {
+        getComponent(component);
+    }
+
+    @Override
+    public void addComponent(String engineId, String componentsStore, JsonNode document) {
+        engine(engineId);
+        throw GatewayException.rejected("The simulator does not add components");
     }
 
     @Override

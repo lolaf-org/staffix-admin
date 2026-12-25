@@ -91,6 +91,20 @@ final class SimulatedSession {
         }
     }
 
+    /**
+     * Moves to a changed component as to changed settings.
+     */
+    void rebuild(boolean restart) {
+        update(storedSettings(), restart);
+    }
+
+    /**
+     * The settings it runs on once it next connects.
+     */
+    FixSessionSettings storedSettings() {
+        return pendingSettings == null ? settings : pendingSettings;
+    }
+
     boolean hasPendingSettingsUpdate() {
         return pendingSettings != null;
     }

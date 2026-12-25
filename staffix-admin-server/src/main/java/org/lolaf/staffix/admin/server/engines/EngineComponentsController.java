@@ -16,17 +16,37 @@
 package org.lolaf.staffix.admin.server.engines;
 
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.lolaf.staffix.admin.server.audit.AuditLog;
+import org.lolaf.staffix.admin.server.sessions.SettingsChanges;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.util.List;
+
+/**
+ * Every change is audited, by the names of the settings it changes and never their values.
+ */
 @RestController
-@RequestMapping("/api/engines/{engineId}/components")
+@RequestMapping("/api/engines/{engineId}")
 @RequiredArgsConstructor
 public class EngineComponentsController {
+
+    private static final String WRITER = "hasRole('WRITER')";
+    private static final String COMPONENT = "/components/{kind}/{instanceId}";
+    private static final String DEFAULT_INSTANCE_ID = "default";
 
     /**
      * What the telemetry placeholders resolve to, which only this server needs.
@@ -34,15 +54,77 @@ public class EngineComponentsController {
     private static final String RESOLVED_TELEMETRY = "resolvedTelemetry";
 
     private final EngineGateway gateway;
+    private final AuditLog auditLog;
 
     /**
      * As the engine describes them: their settings are those of its staffix version. What a placeholder resolves to is
      * left out.
      */
-    @GetMapping
+    @GetMapping("/components")
     public JsonNode getComponents(@PathVariable String engineId) {
         JsonNode components = gateway.getComponents(engineId).deepCopy();
         components.findParents(RESOLVED_TELEMETRY).forEach(settings -> ((ObjectNode) settings).remove(RESOLVED_TELEMETRY));
         return components;
+    }
+
+    @GetMapping("/schemas/components")
+    public List<ComponentType> listComponentTypes(@PathVariable String engineId) {
+        return gateway.listComponentTypes(engineId);
+    }
+
+    /**
+     * The JSON Schema of a component's document, with its guide; not found for a type that does not describe itself.
+     */
+    @GetMapping("/schemas/components/{type}")
+    public JsonNode getComponentSchema(@PathVariable String engineId, @PathVariable String type) {
+        return gateway.getComponentSchema(engineId, type);
+    }
+
+    /**
+     * The document of a component that can change while the engine runs; secret values masked, placeholders as written.
+     *
+     * @param type needed only to tell apart session plugins of different types sharing an instance id
+     */
+    @GetMapping(COMPONENT)
+    public JsonNode getComponent(@PathVariable String engineId, @PathVariable String kind, @PathVariable String instanceId,
+                                 @RequestParam(required = false) @Nullable String type) {
+        return gateway.getComponent(ComponentRef.of(engineId, kind, instanceId, type));
+    }
+
+    /**
+     * A value sent back masked keeps the component's.
+     *
+     * @param restart            required, so that no change interrupts a live session unasked
+     * @param acceptMessagesLoss needed to replace a message store by one that does not store in the same place
+     */
+    @PreAuthorize(WRITER)
+    @PutMapping(COMPONENT)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void replaceComponent(@PathVariable String engineId, @PathVariable String kind, @PathVariable String instanceId,
+                                 @RequestParam(required = false) @Nullable String type, @RequestParam boolean restart,
+                                 @RequestParam(defaultValue = "false") boolean acceptMessagesLoss, @RequestBody JsonNode document) {
+        ComponentRef component = ComponentRef.of(engineId, kind, instanceId, type);
+        String changes = SettingsChanges.describe(gateway.getComponent(component), document);
+        auditLog.record(engineId, "replace " + component + (restart ? " and restart its sessions" : "")
+                        + (acceptMessagesLoss ? ", accepting the loss of messages" : "") + ": " + changes,
+                () -> gateway.replaceComponent(component, document, restart, acceptMessagesLoss));
+    }
+
+    @PreAuthorize(WRITER)
+    @DeleteMapping(COMPONENT)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeComponent(@PathVariable String engineId, @PathVariable String kind, @PathVariable String instanceId,
+                                @RequestParam(required = false) @Nullable String type) {
+        ComponentRef component = ComponentRef.of(engineId, kind, instanceId, type);
+        auditLog.record(engineId, "remove " + component, () -> gateway.removeComponent(component));
+    }
+
+    @PreAuthorize(WRITER)
+    @PostMapping("/components-stores/{componentsStore}/components")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void addComponent(@PathVariable String engineId, @PathVariable String componentsStore, @RequestBody JsonNode document) {
+        String component = document.path("type").asString("?") + " '" + document.path("instanceId").asString(DEFAULT_INSTANCE_ID) + "'";
+        auditLog.record(engineId, "add " + component + " to components store " + componentsStore,
+                () -> gateway.addComponent(engineId, componentsStore, document));
     }
 }

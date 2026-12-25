@@ -84,6 +84,11 @@ class HttpEngineGateway implements EngineGateway {
      * engine's work does not grow with the number of viewers.
      */
     static final Duration STATUS_FRESH = Duration.ofSeconds(1);
+    /**
+     * A component may wait for a database to start, or for what it still has to write to stop: given up on before, a
+     * change still going ahead would be reported as failed.
+     */
+    static final Duration COMPONENT_CHANGE_TIMEOUT = Duration.ofMinutes(1);
     static final String API_VERSION = "v1";
     private static final Set<String> KNOWN_METER_TYPES = Arrays.stream(Meter.Type.values()).map(Enum::name).collect(Collectors.toSet());
 
@@ -92,6 +97,7 @@ class HttpEngineGateway implements EngineGateway {
     private final SslBundles sslBundles;
     private final RestClient.Builder clientBuilder;
     private final RestClient client;
+    private final RestClient componentChangeClient;
     private final Map<Duration, RestClient> clientsByReadTimeout;
     private final JsonMapper jsonMapper;
     private final Clock clock;
@@ -106,6 +112,7 @@ class HttpEngineGateway implements EngineGateway {
         this.sslBundles = sslBundles;
         this.clientBuilder = builder;
         this.client = builder.clone().requestFactory(EngineRequestFactory.create(properties, sslBundles)).build();
+        this.componentChangeClient = clientWaiting(COMPONENT_CHANGE_TIMEOUT);
         this.clientsByReadTimeout = new ConcurrentHashMap<>();
         this.statuses = new ConcurrentHashMap<>();
     }
@@ -212,6 +219,45 @@ class HttpEngineGateway implements EngineGateway {
     @Override
     public JsonNode getComponents(String engineId) {
         return call(engineId, HttpMethod.GET, List.of("components"), null, JsonNode.class);
+    }
+
+    @Override
+    public List<ComponentType> listComponentTypes(String engineId) {
+        return List.of(call(engineId, HttpMethod.GET, List.of("schemas", "components"), null, ComponentType[].class));
+    }
+
+    @Override
+    public JsonNode getComponentSchema(String engineId, String type) {
+        return call(engineId, HttpMethod.GET, List.of("schemas", "components", type), null, JsonNode.class);
+    }
+
+    @Override
+    public JsonNode getComponent(ComponentRef component) {
+        return call(client, component.getEngineId(), HttpMethod.GET, componentPath(component), typeQuery(component).orElse(null), null, JsonNode.class);
+    }
+
+    @Override
+    public void replaceComponent(ComponentRef component, JsonNode document, boolean restart, boolean acceptMessagesLoss) {
+        String query = "restart=" + restart + "&acceptMessagesLoss=" + acceptMessagesLoss + typeQuery(component).map(type -> "&" + type).orElse("");
+        operate(componentChangeClient, component.getEngineId(), HttpMethod.PUT, componentPath(component), query, document);
+    }
+
+    @Override
+    public void removeComponent(ComponentRef component) {
+        operate(componentChangeClient, component.getEngineId(), HttpMethod.DELETE, componentPath(component), typeQuery(component).orElse(null), null);
+    }
+
+    @Override
+    public void addComponent(String engineId, String componentsStore, JsonNode document) {
+        operate(componentChangeClient, engineId, HttpMethod.POST, List.of("components-stores", componentsStore, "components"), null, document);
+    }
+
+    private static List<String> componentPath(ComponentRef component) {
+        return List.of("components", component.getKind(), component.getInstanceId());
+    }
+
+    private static Optional<String> typeQuery(ComponentRef component) {
+        return Optional.ofNullable(component.getType()).map(type -> "type=" + UriUtils.encode(type, StandardCharsets.UTF_8));
     }
 
     @Override
@@ -513,8 +559,13 @@ class HttpEngineGateway implements EngineGateway {
     }
 
     private void operate(String engineId, HttpMethod method, List<String> path, @Nullable String query, @Nullable Object body) {
+        operate(client, engineId, method, path, query, body);
+    }
+
+    private void operate(RestClient engineClient, String engineId, HttpMethod method, List<String> path, @Nullable String query,
+                         @Nullable Object body) {
         try {
-            call(client, engineId, method, path, query, body, Void.class);
+            call(engineClient, engineId, method, path, query, body, Void.class);
         } finally {
             markStale(engineId);
         }
@@ -550,9 +601,11 @@ class HttpEngineGateway implements EngineGateway {
         if (switchoverMaxDuration == null) {
             return client;
         }
-        return clientsByReadTimeout.computeIfAbsent(switchoverMaxDuration.plus(properties.getEngineRequestTimeout()),
-                readTimeout -> clientBuilder.clone()
-                        .requestFactory(EngineRequestFactory.create(properties, sslBundles, readTimeout)).build());
+        return clientsByReadTimeout.computeIfAbsent(switchoverMaxDuration.plus(properties.getEngineRequestTimeout()), this::clientWaiting);
+    }
+
+    private RestClient clientWaiting(Duration readTimeout) {
+        return clientBuilder.clone().requestFactory(EngineRequestFactory.create(properties, sslBundles, readTimeout)).build();
     }
 
     private <T> T call(String engineId, HttpMethod method, List<String> path, @Nullable Object body, Class<T> responseType) {

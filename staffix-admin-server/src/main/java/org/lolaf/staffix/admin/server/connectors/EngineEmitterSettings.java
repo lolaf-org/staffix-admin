@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit;
 public class EngineEmitterSettings {
 
     /**
-     * Emitters only change when an engine restarts with another configuration.
+     * Emitters seldom change: one replaced while its engine runs is followed after this long.
      */
     private static final Duration FRESH = Duration.ofMinutes(1);
     static final String MONITORING = "FixSessionsMonitoringManager";

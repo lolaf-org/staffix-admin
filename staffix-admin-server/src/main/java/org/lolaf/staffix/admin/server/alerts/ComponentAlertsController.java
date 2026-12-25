@@ -33,7 +33,7 @@ import java.util.List;
  * The probes of an engine component, such as {@code ha}, which belong to no session.
  */
 @RestController
-@RequestMapping("/api/engines/{engineId}/components/{component}/probes")
+@RequestMapping("/api/engines/{engineId}/engine/{component}/probes")
 @RequiredArgsConstructor
 public class ComponentAlertsController {
 

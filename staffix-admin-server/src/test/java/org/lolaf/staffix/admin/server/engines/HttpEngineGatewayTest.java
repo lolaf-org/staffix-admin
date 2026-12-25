@@ -239,6 +239,10 @@ class HttpEngineGatewayTest {
             case "session-settings-stores" -> "[{\"instanceId\":\"main\",\"persistent\":true}]".getBytes(StandardCharsets.UTF_8);
             case "session-components" -> SESSION_COMPONENTS.getBytes(StandardCharsets.UTF_8);
             case "components" -> "{\"messagesStores\":[{\"type\":\"FileMessageStoreSettings\"}]}".getBytes(StandardCharsets.UTF_8);
+            case "schemas/components" -> "[{\"type\":\"MemoryMessageStoreSettings\",\"kind\":\"messages-store\",\"summary\":\"Keeps messages in memory.\",\"described\":true}]"
+                    .getBytes(StandardCharsets.UTF_8);
+            case "schemas/components/MemoryMessageStoreSettings" -> "{\"type\":\"object\"}".getBytes(StandardCharsets.UTF_8);
+            case "components/messages-store/my%20store" -> "{\"type\":\"MemoryMessageStoreSettings\"}".getBytes(StandardCharsets.UTF_8);
             case "schemas/session-settings" -> "{\"type\":\"object\"}".getBytes(StandardCharsets.UTF_8);
             case "sessions/alpha/trading/application-settings" ->
                     "[{\"id\":\"logon.password\",\"secret\":true}]".getBytes(StandardCharsets.UTF_8);
@@ -892,6 +896,36 @@ class HttpEngineGatewayTest {
                 "PUT sessions/alpha/trading/settings?restart=true", "DELETE sessions/alpha/trading/settings",
                 "POST session-settings-stores/main/sessions");
         assertThat(bodies.get("POST session-settings-stores/main/sessions")).isEqualTo("{\"fixSessionType\":\"ACCEPTOR\"}");
+    }
+
+    @Test
+    void componentsAreReadReplacedRemovedAndAddedThroughTheirRoutes() {
+        JsonNode document = JsonMapper.shared().readTree("{\"type\":\"MemoryMessageStoreSettings\"}");
+        ComponentRef store = ComponentRef.of("alpha-engine", "messages-store", "my store", null);
+        ComponentRef plugin = ComponentRef.of("alpha-engine", "session-plugin", "metrics", "Async&Settings");
+
+        assertThat(gateway.listComponentTypes("alpha-engine")).containsExactly(ComponentType.builder()
+                .type("MemoryMessageStoreSettings").kind("messages-store").summary("Keeps messages in memory.").described(true).build());
+        assertThat(gateway.getComponentSchema("alpha-engine", "MemoryMessageStoreSettings").path("type").asString()).isEqualTo("object");
+        assertThat(gateway.getComponent(store)).isEqualTo(document);
+        gateway.replaceComponent(store, document, false, true);
+        gateway.replaceComponent(plugin, document, true, false);
+        gateway.removeComponent(plugin);
+        gateway.addComponent("alpha-engine", "files", document);
+
+        assertThat(requests).contains("PUT components/messages-store/my%20store?restart=false&acceptMessagesLoss=true",
+                "PUT components/session-plugin/metrics?restart=true&acceptMessagesLoss=false&type=Async%26Settings",
+                "DELETE components/session-plugin/metrics?type=Async%26Settings");
+        assertThat(bodies.get("POST components-stores/files/components")).isEqualTo(document.toString());
+    }
+
+    @Test
+    void aComponentChangeMayTakeLongerThanTheRequestTimeout() {
+        hanging.add("DELETE components/messages-store/slow");
+
+        gateway.removeComponent(ComponentRef.of("alpha-engine", "messages-store", "slow", null));
+
+        assertThat(requests).contains("DELETE components/messages-store/slow");
     }
 
     @Test

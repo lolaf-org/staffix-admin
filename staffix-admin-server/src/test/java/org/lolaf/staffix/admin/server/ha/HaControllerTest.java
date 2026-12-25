@@ -113,7 +113,7 @@ class HaControllerTest {
     void aComponentAlertIsClearedThroughTheEngineAndAudited() throws Exception {
         doNothing().when(gateway).clearComponentAlert("geneva-a", "ha", "ha-followers");
 
-        mockMvc.perform(post("/api/engines/geneva-a/components/ha/probes/ha-followers/clear").with(csrf()))
+        mockMvc.perform(post("/api/engines/geneva-a/engine/ha/probes/ha-followers/clear").with(csrf()))
                 .andExpect(status().isNoContent());
 
         verify(auditSink).record(argThat(entry -> entry.getOperation().equals("clear alert ha-followers of ha")

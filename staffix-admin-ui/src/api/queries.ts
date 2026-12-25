@@ -284,7 +284,7 @@ export function useLogout(ref: SessionRef) {
   return useEngineMutation(ref.engineId, () => call(api.POST(`${SESSION}/logout`, sessionPath(ref))), 'Logout requested')
 }
 
-const COMPONENT_PROBES = '/api/engines/{engineId}/components/{component}/probes'
+const COMPONENT_PROBES = '/api/engines/{engineId}/engine/{component}/probes'
 
 /**
  * Fails for an engine publishing no alerts for the component, which then has nothing to show.

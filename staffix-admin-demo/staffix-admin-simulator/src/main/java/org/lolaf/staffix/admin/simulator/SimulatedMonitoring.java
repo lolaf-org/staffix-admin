@@ -17,6 +17,7 @@ package org.lolaf.staffix.admin.simulator;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.lolaf.ringos.Deadline;
 import org.lolaf.staffix.api.ObjectRef;
 import org.lolaf.staffix.api.ObjectRegistry;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringContext;
@@ -52,6 +53,16 @@ final class SimulatedMonitoring {
 
     SimulatedMonitoring(String engineId, List<FixSessionsPluginSettings<?>> plugins) {
         this.engineId = engineId;
+        use(plugins);
+    }
+
+    /**
+     * Takes up the engine's plugins once one changed; their sessions' meters start over.
+     */
+    void use(List<FixSessionsPluginSettings<?>> plugins) {
+        managers.values().forEach(manager -> manager.stop(Deadline.unlimited()));
+        managers.clear();
+        contexts.clear();
         plugins.forEach(plugin -> {
             FixSessionsPluginSettings<?> settings = plugin instanceof AsyncFixSessionsPluginSettings async ? async.getDelegateSettings() : plugin;
             if (settings instanceof MicrometerMonitoringManagerSettings micrometer) {

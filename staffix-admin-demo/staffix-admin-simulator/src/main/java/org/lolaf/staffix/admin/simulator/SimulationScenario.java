@@ -17,14 +17,18 @@ package org.lolaf.staffix.admin.simulator;
 
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
+import org.lolaf.staffix.api.ObjectRegistry;
 import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
+import org.lolaf.staffix.api.logging.LoggedMessageFilter;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
+import org.lolaf.staffix.api.msg.CoreMessageType;
 import org.lolaf.staffix.api.session.FixSession.FixSessionType;
 import org.lolaf.staffix.api.session.FixSessionDesiredState;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
+import org.lolaf.staffix.api.stores.StoredMessageFilter;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 import org.lolaf.staffix.monitoring.micrometer.otlp.OtlpMicrometerMonitoringManagerSettings;
 import org.lolaf.staffix.plugins.async.AsyncFixSessionsPluginSettings;
@@ -55,6 +59,13 @@ class SimulationScenario {
      * What every simulated session's application declares.
      */
     static final List<FixApplicationSessionSettingDescriptor> APPLICATION_SETTINGS = List.of(LOGON_PASSWORD, ACCOUNT);
+    /**
+     * The objects every simulated application registers, for components' settings to name.
+     */
+    static final ObjectRegistry OBJECTS = ObjectRegistry.of(Map.of(
+            "allButHeartbeatsLogged", (LoggedMessageFilter) (messageType, eventType) -> CoreMessageType.HEARTBEAT.matches(messageType),
+            "allMessagesLogged", LoggedMessageFilter.NONE,
+            "allMessagesStored", StoredMessageFilter.NONE));
 
     List<SimulatedEngine> engines() {
         SimulatedEngine genevaA = geneva("geneva-a");

@@ -142,11 +142,9 @@ class SimulatedEngineTest {
     }
 
     @Test
-    void namesTheStoreHoldingItsComponentsWhichDoNotChange() {
+    void namesTheStoreHoldingItsComponents() {
         assertThat(paris.getComponents()).hasSize(5).allSatisfy(component ->
                 assertThat(paris.isComponentsStorePersistent(component.getComponentsStoreInstanceId())).isFalse());
-        EngineComponent component = paris.getComponents().getFirst();
-        assertThatThrownBy(() -> paris.removeComponent(component)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
