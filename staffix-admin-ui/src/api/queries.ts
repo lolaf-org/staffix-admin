@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App } from 'antd'
 import { api, call, csrfHeader, ApiError, type Schemas } from './client'
+import { isObject, type JsonObject, type JsonSchema, type JsonValue, type SchemaOf } from '../settings/schema'
 import type { paths } from './schema'
 
 const POLL_INTERVAL_MS = 2000
@@ -186,6 +187,31 @@ export function useSessionSettingsSchema(engineId: string) {
     queryFn: () => call(api.GET('/api/engines/{engineId}/schemas/session-settings', enginePath(engineId))),
     staleTime: Infinity,
   })
+}
+
+/**
+ * The schemas of the types of component a document holds, its own included. A type that does not describe itself has none.
+ */
+export function useComponentSchemas(engineId: string, document: JsonObject): SchemaOf {
+  const types = [...new Set(componentTypesIn(document))]
+  const schemas = useQueries({
+    queries: types.map((type) => ({
+      queryKey: ['componentSchema', engineId, type],
+      queryFn: () => call(api.GET('/api/engines/{engineId}/schemas/components/{type}', { params: { path: { engineId, type } } })),
+      staleTime: Infinity,
+      retry: false,
+    })),
+  })
+  return (type) => {
+    const schema = schemas[types.indexOf(type)]
+    return schema?.isError ? null : (schema?.data as JsonSchema | undefined)
+  }
+}
+
+function componentTypesIn(value: JsonValue): string[] {
+  if (Array.isArray(value)) return value.flatMap(componentTypesIn)
+  if (!isObject(value)) return []
+  return [...(typeof value.type === 'string' ? [value.type] : []), ...Object.values(value).flatMap(componentTypesIn)]
 }
 
 export type SessionSettingsStore = Schemas['SessionSettingsStore']

@@ -151,6 +151,7 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
             schema={schema.data as JsonSchema}
             value={draft}
             onChange={setDraft}
+            firstSection="fixSessionId"
             readOnly={['fixSessionType']}
             overrides={{
               ...sessionComponentOverrides(components.data, draft),

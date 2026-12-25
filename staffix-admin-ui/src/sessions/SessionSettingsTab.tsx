@@ -151,6 +151,7 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
         value={current}
         onChange={setDraft}
         disabled={!editable}
+        firstSection="fixSessionId"
         readOnly={acceptor ? ['fixSessionType'] : ['fixSessionType', 'fixSessionId']}
         overrides={{
           ...sessionComponentOverrides(components.data, current),
@@ -159,7 +160,6 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
               value={value}
               onChange={onChange}
               declared={declared.data ?? []}
-              stored={stored.fixApplicationSessionSettings as JsonObject | undefined}
             />
           ),
           allowedCertificates: () => (

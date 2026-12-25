@@ -68,13 +68,15 @@ whether to restart it now (it is logged out and disconnected, then reconnects) o
 connects. Until then the session's box, its status and this tab say it runs on its previous settings. Changing a
 session's id always restarts it.
 
+- A value the schema refuses, such as one out of bounds, is flagged under its field as it is typed.
 - The factory, application, store, logger, messages pipeline and plugins are picked from what the engine has. A value
   it does not know is shown and flagged, and the engine refuses it at save. The messages pipeline is what stores
   and logs the session's messages, on the session's own thread or
   [off it](https://staffix.lolaf.org/stores-and-loggers/#taking-io-off-the-session-thread).
 - Application settings the session's application declares are listed with their descriptions. A secret one is typed
-  blind, and left empty keeps its value. Certificates stay as the engine's files configure them.
-- A setting read from elsewhere through a `${...}` placeholder shows the placeholder, not the value it resolves to. It
+  blind, and left empty keeps its value; the bin beside it removes the value. Certificates stay as the engine's files configure them.
+- Any setting can be read from elsewhere through a placeholder such as `${env:NAME}`: type it in a text field, or
+  use the `${ }` button beside a field of another type. The field then shows the placeholder, not the value it resolves to. It
   can be replaced by another placeholder; the engine refuses a plain value, as the value belongs to the placeholder's
   source. A secret whose placeholder has a default stays hidden, as the default may be the secret.
 - A store backed by files keeps the change. One held in memory loses it when the engine restarts, as the tab says.

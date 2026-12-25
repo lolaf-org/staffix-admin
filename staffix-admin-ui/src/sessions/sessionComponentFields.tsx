@@ -16,6 +16,7 @@
 import { Button, Flex, Select, Typography } from 'antd'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import type { SessionComponents } from '../api/queries'
+import { OrPlaceholder } from '../settings/editors'
 import type { FieldOverride } from '../settings/SchemaForm'
 import { isPlaceholder, type JsonObject, type JsonValue } from '../settings/schema'
 
@@ -81,18 +82,21 @@ function ComponentSelect({ value, onChange, choices, what, anyWhenNone }: Compon
   const missing = !isPlaceholder(effective) && !choices.includes(effective) && !(anyWhenNone && choices.length === 0)
   return (
     <Flex vertical gap={4}>
-      <Select
-        allowClear
-        showSearch
-        value={id}
-        placeholder={DEFAULT_ID}
-        status={missing ? 'warning' : undefined}
-        onChange={(next) => onChange(next ?? undefined)}
-        options={[...choices, ...(id !== undefined && !choices.includes(id) ? [id] : [])].map((choice) => ({
-          value: choice,
-          label: choices.includes(choice) || isPlaceholder(choice) ? choice : `${choice} (not set up in this engine)`,
-        }))}
-      />
+      <OrPlaceholder value={value} onChange={onChange}>
+        <Select
+          allowClear
+          showSearch
+          style={{ width: '100%' }}
+          value={id}
+          placeholder={DEFAULT_ID}
+          status={missing ? 'warning' : undefined}
+          onChange={(next) => onChange(next ?? undefined)}
+          options={[...choices, ...(id !== undefined && !choices.includes(id) ? [id] : [])].map((choice) => ({
+            value: choice,
+            label: choices.includes(choice) ? choice : `${choice} (not set up in this engine)`,
+          }))}
+        />
+      </OrPlaceholder>
       {missing && (
         <Typography.Text type="warning" style={{ fontSize: 12 }}>
           This engine has no {what} '{effective}': the engine refuses these settings.
@@ -124,17 +128,21 @@ function PluginsEditor({ value, onChange, plugins }: PluginsEditorProps) {
             <Typography.Text style={{ flex: '1 1 0', minWidth: 0 }} ellipsis={{ tooltip: type }}>
               {simpleName(type)}
             </Typography.Text>
-            <Select
-              style={{ flex: '1 1 0', minWidth: 0 }}
-              value={instanceId as string}
-              status={missing ? 'warning' : undefined}
-              onChange={(next) => update({ ...selected, [type]: next })}
-              options={[...serving, ...(known ? [] : [instanceId as string])].map((id) => ({
-                value: id,
-                label: serving.includes(id) || isPlaceholder(id) ? id : `${id} (not set up in this engine)`,
-              }))}
-              aria-label={`Instance of ${simpleName(type)}`}
-            />
+            <div style={{ flex: '1 1 0', minWidth: 0 }}>
+              <OrPlaceholder value={instanceId} onChange={(next) => update({ ...selected, [type]: next ?? serving[0] ?? DEFAULT_ID })}>
+                <Select
+                  style={{ width: '100%' }}
+                  value={instanceId as string}
+                  status={missing ? 'warning' : undefined}
+                  onChange={(next) => update({ ...selected, [type]: next })}
+                  options={[...serving, ...(known ? [] : [instanceId as string])].map((id) => ({
+                    value: id,
+                    label: serving.includes(id) ? id : `${id} (not set up in this engine)`,
+                  }))}
+                  aria-label={`Instance of ${simpleName(type)}`}
+                />
+              </OrPlaceholder>
+            </div>
             <Button
               type="text"
               icon={<DeleteOutlined />}

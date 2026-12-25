@@ -13,8 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { durationLabel, durationSeconds } from './duration'
+
 /**
- * The subset of JSON Schema an engine's session settings schema uses.
+ * The subset of JSON Schema an engine's schemas use, of session settings and of components, with staffix's own keywords.
  */
 export interface JsonSchema {
   $ref?: string
@@ -23,6 +25,13 @@ export interface JsonSchema {
   format?: string
   pattern?: string
   minLength?: number
+  maxLength?: number
+  minimum?: number
+  maximum?: number
+  exclusiveMinimum?: number
+  minItems?: number
+  writeOnly?: boolean
+  anyOf?: JsonSchema[]
   enum?: string[]
   description?: string
   default?: unknown
@@ -31,7 +40,36 @@ export interface JsonSchema {
   required?: string[]
   items?: JsonSchema
   additionalProperties?: JsonSchema | boolean
+  propertyNames?: JsonSchema
+  /**
+   * Null is a value of its own, unlike a setting left out.
+   */
+  'x-staffix-nullable'?: boolean
+  /**
+   * The setting holds another component of this kind: its type, with that type's own settings beside it.
+   */
+  'x-staffix-kind'?: string
+  /**
+   * The setting names an object of the application, one of these.
+   */
+  'x-staffix-names'?: string[]
+  /**
+   * The class of the object named.
+   */
+  'x-staffix-ref'?: string
+  /**
+   * Bounds of a duration.
+   */
+  'x-staffix-minimum'?: string
+  'x-staffix-exclusiveMinimum'?: string
+  'x-staffix-powerOfTwo'?: boolean
 }
+
+/**
+ * The schema of a type of component, for a setting holding one: undefined until loaded, null for a type that does not
+ * describe itself.
+ */
+export type SchemaOf = (type: string) => JsonSchema | null | undefined
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 export type JsonObject = { [key: string]: JsonValue }
@@ -56,21 +94,28 @@ function sortedKeys(_key: string, value: unknown) {
   return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
 }
 
-export type FieldKind = 'object' | 'map' | 'objectList' | 'stringList' | 'enum' | 'boolean' | 'integer' | 'number' | 'duration' | 'localTime' | 'timeZone' | 'string'
+export type FieldKind = 'object' | 'component' | 'objectList' | 'map' | 'list' | 'reference' | 'enum' | 'boolean' | 'integer' | 'number' | 'duration' | 'localTime' | 'timeZone' | 'string'
 
+/**
+ * The node with its reference followed, what stands beside the reference winning, and without its null alternative.
+ */
 export function resolve(node: JsonSchema, root: JsonSchema): JsonSchema {
-  if (!node.$ref) return node
-  const name = node.$ref.substring(node.$ref.lastIndexOf('/') + 1)
-  return root.$defs?.[name] ?? {}
+  const { $ref, ...own } = node
+  const resolved = $ref ? { ...root.$defs?.[$ref.substring($ref.lastIndexOf('/') + 1)], ...own } : node
+  if (!resolved['x-staffix-nullable'] || !resolved.anyOf) return resolved
+  const { anyOf, ...rest } = resolved
+  return { ...anyOf.find((alternative) => alternative.type !== 'null'), ...rest }
 }
 
-export function kindOf(node: JsonSchema): FieldKind {
+export function kindOf(node: JsonSchema, root: JsonSchema): FieldKind {
+  if (node['x-staffix-kind']) return 'component'
+  if (node['x-staffix-names']) return 'reference'
   if (node.enum) return 'enum'
   switch (node.type) {
     case 'object':
       return node.properties ? 'object' : 'map'
     case 'array':
-      return node.items?.properties ? 'objectList' : 'stringList'
+      return isStructured(itemsOf(node, root), root) ? 'objectList' : 'list'
     case 'boolean':
       return 'boolean'
     case 'integer':
@@ -82,6 +127,29 @@ export function kindOf(node: JsonSchema): FieldKind {
       if (node.format === 'time-zone') return 'timeZone'
       return node.format === 'local-time' ? 'localTime' : 'string'
   }
+}
+
+export function itemsOf(list: JsonSchema, root: JsonSchema): JsonSchema {
+  return resolve(list.items ?? {}, root)
+}
+
+/**
+ * What a map's names lead to.
+ */
+export function valuesOf(map: JsonSchema, root: JsonSchema): JsonSchema {
+  return typeof map.additionalProperties === 'object' ? resolve(map.additionalProperties, root) : {}
+}
+
+/**
+ * Whether it has fields of its own, which a section shows better than a field does.
+ */
+export function isStructured(node: JsonSchema, root: JsonSchema): boolean {
+  const kind = kindOf(node, root)
+  return ['object', 'component', 'objectList'].includes(kind) || (kind === 'map' && isStructured(valuesOf(node, root), root))
+}
+
+export function isObject(value: JsonValue | undefined): value is JsonObject {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /**
@@ -107,7 +175,21 @@ const LABELS: Record<string, string> = {
   nonStopSchedules: 'Non-stop schedules',
 }
 
-const WORDS: Record<string, string> = { id: 'ID', ids: 'IDs', fix: 'FIX', rtt: 'RTT', cod: 'COD', ema: 'EMA' }
+const WORDS: Record<string, string> = {
+  id: 'ID',
+  ids: 'IDs',
+  fix: 'FIX',
+  rtt: 'RTT',
+  cod: 'COD',
+  ema: 'EMA',
+  otlp: 'OTLP',
+  http: 'HTTP',
+  grpc: 'gRPC',
+  url: 'URL',
+  urls: 'URLs',
+  ssl: 'SSL',
+  w3c: 'W3C',
+}
 
 /**
  * `logInOrOutResponseTimeout` reads as "Log in or out response timeout"; abbreviations stay capitals.
@@ -116,12 +198,12 @@ export function humanize(name: string): string {
   if (LABELS[name]) return LABELS[name]
   const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(' ')
   const label = words.map((word) => WORDS[word] ?? word).join(' ')
-  return label.charAt(0).toUpperCase() + label.slice(1)
+  return words[0]! in WORDS ? label : label.charAt(0).toUpperCase() + label.slice(1)
 }
 
 export function getAt(value: JsonValue | undefined, path: string[]): JsonValue | undefined {
   return path.reduce<JsonValue | undefined>(
-    (current, key) => (current && typeof current === 'object' && !Array.isArray(current) ? current[key] : undefined),
+    (current, key) => (isObject(current) ? current[key] : undefined),
     value,
   )
 }
@@ -138,7 +220,7 @@ export function setAt(value: JsonObject, path: string[], next: JsonValue | undef
     return copy
   }
   const child = value[key!]
-  copy[key!] = setAt(child && typeof child === 'object' && !Array.isArray(child) ? child : {}, rest, next)
+  copy[key!] = setAt(isObject(child) ? child : {}, rest, next)
   return copy
 }
 
@@ -158,35 +240,123 @@ export function withConstants(root: JsonSchema, value: JsonObject): JsonObject {
 }
 
 /**
- * Each problem as `path: message`: the required fields left empty and the values the schema's patterns refuse.
- * The engine checks the rest.
- */
-export function problems(root: JsonSchema, value: JsonObject): string[] {
-  const found: string[] = []
-  const walk = (node: JsonSchema, current: JsonValue | undefined, path: string) => {
-    const schema = resolve(node, root)
-    if (kindOf(schema) === 'object') {
-      const object = current && typeof current === 'object' && !Array.isArray(current) ? current : undefined
-      Object.entries(schema.properties ?? {}).forEach(([name, child]) => {
-        const childValue = object?.[name]
-        const childPath = path ? `${path}.${name}` : name
-        if (schema.required?.includes(name) && (childValue === undefined || childValue === '')) {
-          if (object || !path) found.push(`${childPath}: required`)
-        } else {
-          walk(child, childValue, childPath)
-        }
-      })
-    } else if (kindOf(schema) === 'objectList' && Array.isArray(current)) {
-      current.forEach((item, i) => walk(schema.items!, item, `${path}[${i}]`))
-    } else if (typeof current === 'string' && !isPlaceholder(current) && schema.pattern && !new RegExp(schema.pattern).test(current)) {
-      found.push(`${path}: not a valid value`)
-    }
-  }
-  walk(root, value, '')
-  return found
-}
-
-/**
  * How the engine shows a secret's value; sent back unchanged, the engine keeps the value it has.
  */
 export const SECRET_MASK = '******'
+
+const COMPLETE_PLACEHOLDER = /\$\{[^}]+}/
+
+/**
+ * What the schema refuses in a field's value, for its editor to show; the entries of a list or a map included, but not the
+ * fields of an object, which have editors of their own. A required value left empty is not one: see `problems`.
+ */
+export function problemOf(node: JsonSchema, root: JsonSchema, value: JsonValue | undefined): string | undefined {
+  if (value === undefined || value === null || value === SECRET_MASK) return undefined
+  const kind = kindOf(node, root)
+  const text = typeof value === 'string' ? value : undefined
+  if (kind === 'list') return listProblem(node, root, value)
+  if (kind === 'map') return isObject(value) ? mapProblem(node, root, value) : undefined
+  if (isPlaceholder(value)) return kind === 'string' || COMPLETE_PLACEHOLDER.test(value) ? undefined : 'the placeholder is incomplete'
+  if (kind === 'integer' || kind === 'number') return typeof value === 'number' ? numberProblem(node, value) : 'not a number'
+  if (text === undefined) return undefined
+  if (kind === 'reference' && !node['x-staffix-names']!.includes(text)) return `the application registers no '${text}' for this setting`
+  if (node.maxLength !== undefined && text.length > node.maxLength) return `at most ${counted(node.maxLength, 'character')}`
+  if (node.minLength !== undefined && text.length < node.minLength) return `at least ${counted(node.minLength, 'character')}`
+  if (node.pattern && !new RegExp(node.pattern).test(text)) return 'not a valid value'
+  return kind === 'duration' ? durationProblem(node, text) : undefined
+}
+
+function listProblem(node: JsonSchema, root: JsonSchema, value: JsonValue): string | undefined {
+  if (!Array.isArray(value)) return undefined
+  if (node.minItems !== undefined && value.length < node.minItems) return `at least ${counted(node.minItems, 'entry', 'entries')}`
+  const items = itemsOf(node, root)
+  return value.map((item) => [item, problemOf(items, root, item)] as const).flatMap(([item, problem]) => (problem ? [`${String(item)}: ${problem}`] : []))[0]
+}
+
+function mapProblem(node: JsonSchema, root: JsonSchema, value: JsonObject): string | undefined {
+  const values = valuesOf(node, root)
+  return Object.entries(value).flatMap(([name, entry]) => {
+    if (name === '') return ['an entry has no name']
+    if (isStructured(values, root)) return []
+    const problem = entry === null ? 'a value is needed' : problemOf(values, root, entry)
+    return problem ? [`${name}: ${problem}`] : []
+  })[0]
+}
+
+function numberProblem(node: JsonSchema, value: number): string | undefined {
+  if (node.type === 'integer' && !Number.isInteger(value)) return 'not a whole number'
+  if (node.minimum !== undefined && value < node.minimum) return `at least ${node.minimum}`
+  if (node.exclusiveMinimum !== undefined && value <= node.exclusiveMinimum) return `more than ${node.exclusiveMinimum}`
+  if (node.maximum !== undefined && value > node.maximum) return `at most ${node.maximum}`
+  if (node['x-staffix-powerOfTwo'] && (value & (value - 1)) !== 0) return 'a power of two, such as 512 or 1024'
+  return undefined
+}
+
+function durationProblem(node: JsonSchema, value: string): string | undefined {
+  const seconds = durationSeconds(value)
+  const atLeast = node['x-staffix-minimum']
+  const moreThan = node['x-staffix-exclusiveMinimum']
+  if (seconds === undefined) return undefined
+  if (atLeast && seconds < durationSeconds(atLeast)!) return `at least ${durationLabel(atLeast)}`
+  if (moreThan && seconds <= durationSeconds(moreThan)!) return `more than ${durationLabel(moreThan)}`
+  return undefined
+}
+
+function counted(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`
+}
+
+/**
+ * Each problem as `path: message`: the required fields left empty and the values the schema refuses. The engine checks
+ * the rest.
+ */
+export function problems(root: JsonSchema, value: JsonObject, schemaOf: SchemaOf = () => undefined): string[] {
+  const found: string[] = []
+  const walk = (node: JsonSchema, within: JsonSchema, current: JsonValue | undefined, path: string) => {
+    const schema = resolve(node, within)
+    const kind = kindOf(schema, within)
+    if (schema.writeOnly && current === SECRET_MASK && path.includes('[')) {
+      found.push(`${path}: type it again, the engine cannot tell which entry of a list a stored secret belongs to`)
+    } else if (kind === 'object') {
+      walkFields(schema, within, current, path)
+    } else if (kind === 'component') {
+      const type = isObject(current) ? current.type : undefined
+      const component = typeof type === 'string' ? schemaOf(type) : undefined
+      if (current !== undefined && type === undefined) found.push(`${at(path, 'type')}: required`)
+      if (component) walkFields(component, component, current, path)
+    } else if (kind === 'objectList' && Array.isArray(current)) {
+      const problem = listProblem(schema, within, current)
+      if (problem) found.push(`${path}: ${problem}`)
+      current.forEach((item, i) => walk(schema.items!, within, item, `${path}[${i}]`))
+    } else {
+      const problem = problemOf(schema, within, current)
+      if (problem) found.push(`${path}: ${problem}`)
+      if (kind === 'map' && isObject(current)) {
+        const values = schema.additionalProperties
+        Object.entries(current).forEach(([name, entry]) => {
+          if (typeof values === 'object' && (isStructured(resolve(values, within), within) || values.writeOnly)) walk(values, within, entry, at(path, name))
+        })
+      }
+    }
+  }
+  const walkFields = (schema: JsonSchema, within: JsonSchema, current: JsonValue | undefined, path: string) => {
+    const object = isObject(current) ? current : undefined
+    editableProperties(schema).forEach(([name, child]) => {
+      const childValue = object?.[name]
+      const missing = schema.required?.includes(name) && (childValue === undefined || childValue === null || childValue === '')
+      if (missing && resolve(child, within).required && kindOf(resolve(child, within), within) === 'object') {
+        walk(child, within, {}, at(path, name))
+      } else if (missing) {
+        if (object || !path) found.push(`${at(path, name)}: required`)
+      } else {
+        walk(child, within, childValue, at(path, name))
+      }
+    })
+  }
+  walkFields(root, root, value, '')
+  return found
+}
+
+function at(path: string, name: string): string {
+  return path ? `${path}.${name}` : name
+}

@@ -34,7 +34,7 @@ export function parseDuration(iso: string): { amount: number; unit: DurationUnit
   if (!match) return undefined
   const [, negative, days, hours, minutes, seconds] = match
   const total = (Number(days ?? 0) * 86400 + Number(hours ?? 0) * 3600 + Number(minutes ?? 0) * 60 + Number(seconds ?? 0)) * (negative ? -1 : 1)
-  const unit = DURATION_UNITS.find((u) => isWhole(total / u.seconds)) ?? DURATION_UNITS[DURATION_UNITS.length - 1]!
+  const unit = (total === 0 ? DURATION_UNITS.find((u) => u.value === 's') : DURATION_UNITS.find((u) => isWhole(total / u.seconds))) ?? DURATION_UNITS[DURATION_UNITS.length - 1]!
   return { amount: round(total / unit.seconds), unit: unit.value }
 }
 
@@ -46,6 +46,11 @@ export function durationLabel(iso: string): string {
 export function durationSeconds(iso: string): number | undefined {
   const duration = parseDuration(iso)
   return duration && round(duration.amount * DURATION_UNITS.find((u) => u.value === duration.unit)!.seconds)
+}
+
+export function durationIn(unit: DurationUnit, iso: string): number | undefined {
+  const seconds = durationSeconds(iso)
+  return seconds === undefined ? undefined : round(seconds / DURATION_UNITS.find((u) => u.value === unit)!.seconds)
 }
 
 export function formatDuration(amount: number, unit: DurationUnit): string {
