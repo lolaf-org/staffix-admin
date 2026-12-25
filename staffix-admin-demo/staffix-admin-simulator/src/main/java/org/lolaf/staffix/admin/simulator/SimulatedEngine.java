@@ -38,6 +38,7 @@ import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
 import org.lolaf.staffix.api.monitoring.FixMeterDescriptor;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringContext;
+import org.lolaf.staffix.api.session.ConfigValueResolver;
 import org.lolaf.staffix.api.session.FixSession;
 import org.lolaf.staffix.api.session.FixSession.FixSessionType;
 import org.lolaf.staffix.api.session.FixSessionId;
@@ -300,6 +301,12 @@ final class SimulatedEngine implements AdminApi {
         return false;
     }
 
+    @Override
+    public List<ConfigValueResolver> getFixSessionsSettingsStoreConfigValueResolvers(String instanceId) {
+        requireKnownStore(instanceId);
+        return List.of();
+    }
+
     private static void requireKnownStore(String instanceId) {
         if (!SETTINGS_STORE.equals(instanceId)) {
             throw new IllegalArgumentException("Unknown settings store '" + instanceId + "', known: " + SETTINGS_STORE);
@@ -408,10 +415,20 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public boolean isComponentsStorePersistent(String instanceId) {
+        requireKnownComponentsStore(instanceId);
+        return false;
+    }
+
+    @Override
+    public List<ConfigValueResolver> getComponentsStoreConfigValueResolvers(String instanceId) {
+        requireKnownComponentsStore(instanceId);
+        return List.of();
+    }
+
+    private void requireKnownComponentsStore(String instanceId) {
         if (!COMPONENTS_STORE.equals(instanceId)) {
             throw new IllegalArgumentException("No components store '" + instanceId + "' within " + getComponentsStoresInstanceIds());
         }
-        return false;
     }
 
     @Override
