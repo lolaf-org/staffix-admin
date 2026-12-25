@@ -54,6 +54,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -547,6 +548,11 @@ final class SimulatedEngine implements AdminApi {
                 .filter(connection -> !standby && FixSessionProbeScope.of(connection.running().fixSessionId()).equals(scope))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("The engine evaluates no probes of " + scope));
+    }
+
+    @Override
+    public Set<String> getObjectsNames(Class<?> type) {
+        return Set.of();
     }
 
     @Override
