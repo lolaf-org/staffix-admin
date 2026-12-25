@@ -149,6 +149,15 @@ class SimulatedEngineTest {
         assertThatThrownBy(() -> paris.removeComponent(component)).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void namesTheSessionsUsingEachComponent() {
+        List<FixSessionId> sessions = paris.getAcceptorsSessions().stream().flatMap(acceptor -> acceptor.getFixSessionIds().stream()).toList();
+        EngineComponent store = paris.getComponents().getLast();
+        assertThat(paris.getSessionsUsing(store)).containsAll(sessions).hasSize(sessions.size() + paris.getInitiatorsTargets().size());
+        assertThat(paris.getComponents()).flatExtracting(paris::getSessionsUsing)
+                .as("a logger and a monitoring plugin each").hasSize(3 * paris.getSessionsUsing(store).size());
+    }
+
     private FixSessionSettings settingsOf(String group, String name) {
         return session(group, name).getFixSessionSettings();
     }

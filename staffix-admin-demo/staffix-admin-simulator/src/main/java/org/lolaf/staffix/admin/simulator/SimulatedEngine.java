@@ -45,12 +45,14 @@ import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionProbeScope;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
+import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
 import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.net.InetSocketAddress;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -407,6 +409,32 @@ final class SimulatedEngine implements AdminApi {
     public List<EngineComponent> getComponents() {
         return Stream.of(loggers, plugins, List.of(messagesStore)).flatMap(List::stream)
                 .<EngineComponent>map(SimulatedComponent::new).toList();
+    }
+
+    @Override
+    public synchronized List<FixSessionId> getSessionsUsing(ComponentDefinition component) {
+        return connections.stream()
+                .map(connection -> connection.main().settings)
+                .filter(settings -> names(settings, component.getSettings()))
+                .map(FixSessionSettings::getFixSessionId)
+                .sorted(Comparator.comparing(FixSessionId::getQualifiedName))
+                .toList();
+    }
+
+    private static boolean names(FixSessionSettings session, InstanceProvider<?> component) {
+        String instanceId = component.getInstanceId();
+        return switch (component) {
+            case FixMessagesStoreSettings store -> instanceId.equals(session.getFixMessageStoreInstanceId());
+            case FixMessagesLoggerSettings logger -> instanceId.equals(session.getFixMessageLoggerInstanceId());
+            case FixSessionsPluginSettings<?> plugin -> plugin.getPluginTypes().stream()
+                    .anyMatch(type -> instanceId.equals(session.getFixSessionPluginsInstanceIds().get(type)));
+            default -> false;
+        };
+    }
+
+    @Override
+    public boolean isUsedByHighAvailability(ComponentDefinition component) {
+        return false;
     }
 
     @Override
