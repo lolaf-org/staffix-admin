@@ -12,9 +12,10 @@ A message store, messages logger, messages pipeline, alerts publisher or session
   the JVM options it needs. A component of your own has a guide once it describes itself with staffix's Maven plugin.
 - The components store holding it, and whether that store keeps a change when the engine restarts.
 
-- Settings keep the names they have in staffix, so they can be looked up in its documentation. A setting left at its
-  default shows that default.
-- A secret shows as `secret` when it is set and `not set` when it is not. The engine never sends its value.
+- Settings are laid out as in the [settings of a session](sessions.md#settings-tab): point at the "?" beside a label for
+  the setting's name in staffix and what it does. A component that does not describe itself shows its settings without
+  descriptions. A setting left at its default shows that default.
+- A secret shows as `Stored` when it is set and `Not set` when it is not. The engine never sends its value.
 - A setting read from elsewhere through a `${...}` placeholder, such as an environment variable, shows the placeholder,
   not the value it resolves to.
 - A value set in code, such as an idle strategy, shows as the name of its class.
@@ -27,16 +28,17 @@ running engine. The other kinds are set when it is built.
 
 - **Add** picks a type among those in the engine's jars, then its settings in a form built from the engine's own schema,
   and the components store to keep it in. Sessions can then name it in their [settings](sessions.md#settings-tab).
-- **Edit** replaces a component under the same instance id. Any but a session plugin can change type, such as a file
-  message store becoming a database one. When sessions use it, the console asks whether to restart them now (each is
-  logged out and disconnected, then reconnects) or to let each move to it when it next connects.
-- Replacing a message store by one that does not store in the same place loses the stored messages and sequence numbers
-  of its sessions. The engine refuses it until that loss is accepted, in the same dialog.
+- **Change** a component's settings where they are shown, then **Save**: the engine replaces the component under the same
+  instance id. When sessions use it, the console asks whether to restart them now (each is logged out and disconnected,
+  then reconnects) or to let each move to it when it next connects. For a component of another type, add one and have
+  the sessions name it.
+- Having a message store keep its messages in another place, such as another directory, loses the stored messages and sequence numbers
+  of its sessions. The engine refuses it until that loss is accepted, where it asks about the restart.
 - **Remove** is for a component no session names. An engine keeps at least one message store.
 - What high availability uses can be neither changed nor removed.
 - On a [high availability](high-availability.md) pair, each node has its own components: make the change on every node.
 - A setting naming an object of the engine's application, such as a data source, offers the names the application
-  registers. Any setting can hold a placeholder such as `${env:NAME}`, as in a session's settings.
+  registers. With none of the type it needs, it says so, and how the application can provide one. Any setting can hold a placeholder such as `${env:NAME}`, as in a session's settings.
 - A stored secret stays hidden, and is kept unless another is typed. Inside a list, such as the loggers of a demux
   logger, it must be typed again at each change.
 - A component of your own can be added and edited once it

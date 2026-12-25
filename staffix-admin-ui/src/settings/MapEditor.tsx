@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Card, Flex, Input, Select } from 'antd'
+import { Button, Card, ConfigProvider, Flex, Input, Select, Typography } from 'antd'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { useState, type ReactNode } from 'react'
 import { SecretEditor } from './editors'
@@ -61,6 +61,7 @@ function toObject(rows: MapRow[]): JsonObject {
  */
 export function MapEditor({ value, onChange, names, initial = '', structured, editor }: Props) {
   const [rows, setRows] = useState(() => rowsOf(value))
+  const { componentDisabled } = ConfigProvider.useConfig()
   if (!sameJson(toObject(rows), value ?? {})) setRows(rowsOf(value))
 
   const update = (next: MapRow[]) => {
@@ -77,7 +78,7 @@ export function MapEditor({ value, onChange, names, initial = '', structured, ed
           <NameEditor name={row.name} names={names?.filter((each) => each === row.name || !rows.some((other) => other.name === each))}
                       stored={row.value === SECRET_MASK} invalid={row.name === '' || duplicated(row)} onChange={(next) => change(row.id, { name: next })} />
         )
-        const remove = <Button icon={<DeleteOutlined />} aria-label="Remove" onClick={() => update(rows.filter((other) => other.id !== row.id))} />
+        const remove = !componentDisabled && <Button icon={<DeleteOutlined />} aria-label="Remove" onClick={() => update(rows.filter((other) => other.id !== row.id))} />
         const edit = (next: JsonValue | undefined) => change(row.id, { value: next ?? initial })
         if (structured) {
           return <Card key={row.id} size="small" title={name} extra={remove}>{editor!(row.value, edit)}</Card>
@@ -92,10 +93,11 @@ export function MapEditor({ value, onChange, names, initial = '', structured, ed
           </Flex>
         )
       })}
-      <Button icon={<PlusOutlined />} disabled={names && rows.length >= names.length ? true : undefined} style={{ alignSelf: 'flex-start' }}
+      {componentDisabled && rows.length === 0 && <Typography.Text type="secondary">None</Typography.Text>}
+      {!componentDisabled && <Button icon={<PlusOutlined />} disabled={names && rows.length >= names.length ? true : undefined} style={{ alignSelf: 'flex-start' }}
               onClick={() => update([...rows, { id: ++lastRowId, name: names?.find((each) => !rows.some((row) => row.name === each)) ?? '', value: initial }])}>
         Add
-      </Button>
+      </Button>}
     </Flex>
   )
 }

@@ -133,7 +133,7 @@ function PluginsEditor({ value, onChange, plugins }: PluginsEditorProps) {
               {simpleName(type)}
             </Typography.Text>
             <div style={{ flex: '1 1 0', minWidth: 0 }}>
-              <OrPlaceholder value={instanceId} onChange={(next) => update({ ...selected, [type]: next ?? serving[0] ?? DEFAULT_ID })}>
+              <OrPlaceholder unlabelled value={instanceId} onChange={(next) => update({ ...selected, [type]: next ?? serving[0] ?? DEFAULT_ID })}>
                 <Select
                   style={{ width: '100%' }}
                   value={instanceId as string}
@@ -177,6 +177,6 @@ function PluginsEditor({ value, onChange, plugins }: PluginsEditorProps) {
   )
 }
 
-function simpleName(className: string): string {
+export function simpleName(className: string): string {
   return className.substring(className.lastIndexOf('.') + 1)
 }

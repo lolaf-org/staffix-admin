@@ -13,20 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Card, Col, Collapse, Flex, Form, Input, InputNumber, Row, Select, Skeleton, Space, Switch, Tag, Tooltip, Typography } from 'antd'
+import { Button, Card, Col, Collapse, ConfigProvider, Flex, Form, Input, InputNumber, Row, Select, Skeleton, Space, Switch, Tag, Tooltip, Typography } from 'antd'
 import { DeleteOutlined, PlusOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 import { createContext, useContext, type ReactNode } from 'react'
 import { DURATION_UNITS, parseDuration } from './duration'
-import { DurationEditor, ListEditor, LocalTimeEditor, OrNone, OrPlaceholder, ReferenceEditor, SecretEditor, TimeZoneEditor, UnsetBooleanEditor } from './editors'
+import { CodeValue, DurationEditor, ListEditor, LocalTimeEditor, OrNone, OrPlaceholder, ReferenceEditor, SecretEditor, TimeZoneEditor, UnsetBooleanEditor } from './editors'
+import { withUndescribed } from './inferredSchema'
 import { MapEditor } from './MapEditor'
 import {
   editableProperties,
   humanize,
+  isCode,
   isObject,
   isStructured,
   itemsOf,
   kindOf,
   problemOf,
+  referencedType,
   resolve,
   setAt,
   valuesOf,
@@ -138,11 +141,11 @@ function FieldsGrid({ path, node, root, value, onChange, properties }: FieldsPro
       {properties.map(([name, child]) => {
         const fieldPath = [...path, name]
         const key = fieldPath.join('.')
-        const editor = { path: fieldPath, node: resolve(child, root), root, value: value[name], onChange: (next: JsonValue | undefined) => onChange(setAt(value, [name], next)) }
+        const editor = { path: fieldPath, node: resolve(child, root), root, value: value[name], required: node.required?.includes(name), onChange: (next: JsonValue | undefined) => onChange(setAt(value, [name], next)) }
         return (
           <Col key={name} xs={24} md={12}>
             <ReadOnly when={readOnly.includes(key)}>
-              <FieldItem {...editor} required={node.required?.includes(name)}>
+              <FieldItem {...editor}>
                 {overrides[key]?.(editor) ?? <FieldEditor {...editor} />}
               </FieldItem>
             </ReadOnly>
@@ -180,8 +183,10 @@ function ReadOnly({ when, children }: { when: boolean; children: ReactNode }) {
   return when ? <Form component={false} layout="vertical" requiredMark="optional" disabled>{children}</Form> : <>{children}</>
 }
 
-function FieldItem({ path, node, root, required, value, children }: EditorProps & { required?: boolean; children: ReactNode }) {
-  const unset = value === undefined && node.default !== undefined
+function FieldItem({ path, node, root, required, value, children }: EditorProps & { children: ReactNode }) {
+  const { componentDisabled } = ConfigProvider.useConfig()
+  const defaultShown = value === undefined && node.default !== undefined && node.default !== ''
+  const unavailable = required && !componentDisabled && node['x-staffix-names']?.length === 0
   const problem = problemOf(node, root, value)
   return (
     <Form.Item
@@ -190,7 +195,9 @@ function FieldItem({ path, node, root, required, value, children }: EditorProps 
       required={required}
       validateStatus={problem ? 'error' : undefined}
       help={problem}
-      extra={unset ? <>Default: <Tag>{display(node.default)}</Tag></> : undefined}
+      extra={unavailable
+        ? <Typography.Text type="warning">Required: these settings cannot be saved until the application provides a {referencedType(node)}</Typography.Text>
+        : defaultShown && <>Default: <Tag>{display(node.default)}</Tag></>}
     >
       {children}
     </Form.Item>
@@ -205,21 +212,23 @@ interface EditorProps {
   node: JsonSchema
   root: JsonSchema
   value: JsonValue | undefined
+  required?: boolean
   onChange: (value: JsonValue | undefined) => void
 }
 
 const HOLDING_PLACEHOLDERS_AS_TEXT: FieldKind[] = ['string', 'list', 'map']
 
-function FieldEditor(props: EditorProps) {
+function FieldEditor({ unlabelled, ...props }: EditorProps & { unlabelled?: boolean }) {
   const { node, root, value, onChange } = props
   const kind = kindOf(node, root)
   const typed = <TypedEditor {...props} value={value ?? undefined} />
   const editor = node['x-staffix-nullable'] ? <OrNone value={value} onChange={onChange}>{typed}</OrNone> : typed
-  return HOLDING_PLACEHOLDERS_AS_TEXT.includes(kind) ? editor : <OrPlaceholder value={value} onChange={onChange}>{editor}</OrPlaceholder>
+  return HOLDING_PLACEHOLDERS_AS_TEXT.includes(kind) ? editor : <OrPlaceholder value={value} onChange={onChange} unlabelled={unlabelled}>{editor}</OrPlaceholder>
 }
 
-function TypedEditor({ path, node, root, value, onChange }: EditorProps) {
+function TypedEditor({ path, node, root, value, required, onChange }: EditorProps) {
   const placeholder = node.default !== undefined ? display(node.default) : undefined
+  if (isCode(value)) return <CodeValue value={value} />
   const kind = kindOf(node, root)
   switch (kind) {
     case 'boolean':
@@ -238,7 +247,7 @@ function TypedEditor({ path, node, root, value, onChange }: EditorProps) {
         />
       )
     case 'reference':
-      return <ReferenceEditor value={value as string | undefined} choices={node['x-staffix-names']!} onChange={onChange} />
+      return <ReferenceEditor value={value as string | undefined} choices={node['x-staffix-names']!} type={referencedType(node)} required={required} onChange={onChange} />
     case 'integer':
     case 'number':
       return (
@@ -264,6 +273,7 @@ function TypedEditor({ path, node, root, value, onChange }: EditorProps) {
           value={Array.isArray(value) ? value : []}
           onChange={onChange}
           choices={items['x-staffix-names'] ?? items.enum}
+          objectsType={items['x-staffix-names'] && referencedType(node)}
           numbers={itemKind === 'integer' || itemKind === 'number'}
         />
       )
@@ -304,8 +314,8 @@ function MapOfValues({ path, node, root, value, onChange }: EditorProps) {
       initial={structured ? {} : text ? '' : null}
       editor={text ? undefined : (entry, change) => {
         if (values.writeOnly) return <SecretEditor removable={false} value={(entry ?? undefined) as string | undefined} onChange={change} />
-        const Editor = structured ? TypedEditor : FieldEditor
-        return <Editor path={valuePath} node={values} root={root} value={entry} onChange={change} />
+        const editor = { path: valuePath, node: values, root, value: entry, onChange: change }
+        return structured ? <TypedEditor {...editor} /> : <FieldEditor {...editor} unlabelled />
       }}
     />
   )
@@ -318,7 +328,9 @@ function ComponentEditor({ path, node, value, onChange }: EditorProps) {
   const { schemaOf } = useContext(FormSettings)
   const component = isObject(value) ? value : {}
   const type = typeof component.type === 'string' ? component.type : undefined
-  const schema = type === undefined ? undefined : schemaOf(type)
+  const { componentDisabled } = ConfigProvider.useConfig()
+  const described = type === undefined ? undefined : schemaOf(type)
+  const schema = componentDisabled && described !== undefined ? withUndescribed(described ?? {}, component) : described
   return (
     <>
       <Form.Item label="Type" tooltip={node.properties?.type?.description} required>
@@ -339,6 +351,7 @@ function ComponentEditor({ path, node, value, onChange }: EditorProps) {
 
 function ObjectList({ path, node, root, value, onChange }: EditorProps) {
   const items = Array.isArray(value) ? value : []
+  const { componentDisabled } = ConfigProvider.useConfig()
   const update = (next: JsonValue[]) => onChange(next.length > 0 ? next : undefined)
   return (
     <Flex vertical gap={12}>
@@ -346,14 +359,17 @@ function ObjectList({ path, node, root, value, onChange }: EditorProps) {
         <Card
           key={i}
           size="small"
-          extra={<Button type="text" icon={<DeleteOutlined />} aria-label="Remove" onClick={() => update(items.filter((_, j) => j !== i))} />}
+          extra={!componentDisabled && <Button type="text" icon={<DeleteOutlined />} aria-label="Remove" onClick={() => update(items.filter((_, j) => j !== i))} />}
         >
           <TypedEditor path={[...path, '[]']} node={itemsOf(node, root)} root={root} value={item} onChange={(next) => update(items.map((it, j) => (j === i ? next! : it)))} />
         </Card>
       ))}
-      <Button icon={<PlusOutlined />} onClick={() => update([...items, {}])} style={{ alignSelf: 'flex-start' }}>
-        Add
-      </Button>
+      {componentDisabled && items.length === 0 && <Typography.Text type="secondary">None</Typography.Text>}
+      {!componentDisabled && (
+        <Button icon={<PlusOutlined />} onClick={() => update([...items, {}])} style={{ alignSelf: 'flex-start' }}>
+          Add
+        </Button>
+      )}
     </Flex>
   )
 }
@@ -367,7 +383,7 @@ function Description({ path, node }: { path: string[]; node: JsonSchema }) {
     <Flex vertical gap={4}>
       <code>{path.join('.').replaceAll('.[]', '[]')}</code>
       {node.description && <span style={{ whiteSpace: 'pre-line' }}>{node.description}</span>}
-      {reference && <span>Names a {reference.substring(reference.lastIndexOf('.') + 1)} the application registers.</span>}
+      {reference && <span>The name of a {referencedType(node)} the application provides.</span>}
     </Flex>
   )
 }

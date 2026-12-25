@@ -147,6 +147,13 @@ export function kindOf(node: JsonSchema, root: JsonSchema): FieldKind {
   }
 }
 
+/**
+ * The simple name of the class of object a setting, or each of its items, names: `Consumer<MeterRegistry>`.
+ */
+export function referencedType(node: JsonSchema): string {
+  return (node['x-staffix-ref'] ?? node.items?.['x-staffix-ref'] ?? 'object').replace(/(\w+\.)+/g, '')
+}
+
 export function itemsOf(list: JsonSchema, root: JsonSchema): JsonSchema {
   return resolve(list.items ?? {}, root)
 }
@@ -168,6 +175,17 @@ export function isStructured(node: JsonSchema, root: JsonSchema): boolean {
 
 export function isObject(value: JsonValue | undefined): value is JsonObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * A value set in the application's code, which the engine only names by its class.
+ */
+export function isCode(value: JsonValue | undefined): value is { javaType: string } {
+  return isObject(value) && typeof value.javaType === 'string' && Object.keys(value).length === 1
+}
+
+export function codeName({ javaType }: { javaType: string }): string {
+  return javaType.substring(javaType.lastIndexOf('.') + 1)
 }
 
 /**
@@ -207,6 +225,10 @@ const WORDS: Record<string, string> = {
   urls: 'URLs',
   ssl: 'SSL',
   w3c: 'W3C',
+  api: 'API',
+  tls: 'TLS',
+  jdbc: 'JDBC',
+  mac: 'MAC',
 }
 
 /**
@@ -269,7 +291,7 @@ const COMPLETE_PLACEHOLDER = /\$\{[^}]+}/
  * fields of an object, which have editors of their own. A required value left empty is not one: see `problems`.
  */
 export function problemOf(node: JsonSchema, root: JsonSchema, value: JsonValue | undefined): string | undefined {
-  if (value === undefined || value === null || value === SECRET_MASK) return undefined
+  if (value === undefined || value === null || value === SECRET_MASK || isCode(value)) return undefined
   const kind = kindOf(node, root)
   const text = typeof value === 'string' ? value : undefined
   if (kind === 'list') return listProblem(node, root, value)
@@ -277,7 +299,7 @@ export function problemOf(node: JsonSchema, root: JsonSchema, value: JsonValue |
   if (isPlaceholder(value)) return kind === 'string' || COMPLETE_PLACEHOLDER.test(value) ? undefined : 'the placeholder is incomplete'
   if (kind === 'integer' || kind === 'number') return typeof value === 'number' ? numberProblem(node, value) : 'not a number'
   if (text === undefined) return undefined
-  if (kind === 'reference' && !node['x-staffix-names']!.includes(text)) return `the application registers no '${text}' for this setting`
+  if (kind === 'reference' && !node['x-staffix-names']!.includes(text)) return `the application provides no ${referencedType(node)} named '${text}'`
   if (node.maxLength !== undefined && text.length > node.maxLength) return `at most ${counted(node.maxLength, 'character')}`
   if (node.minLength !== undefined && text.length < node.minLength) return `at least ${counted(node.minLength, 'character')}`
   if (node.pattern && !new RegExp(node.pattern).test(text)) return 'not a valid value'

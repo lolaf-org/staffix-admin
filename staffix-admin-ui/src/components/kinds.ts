@@ -81,14 +81,19 @@ export interface SessionName {
 export interface DescribedComponent {
   settings: JsonObject
   componentsStore?: string
+  /**
+   * What sessions name a session plugin by, with its instance id.
+   */
+  pluginTypes?: string[]
   usedBy?: SessionName[]
   usedByHighAvailability: boolean
 }
 
-export function describe({ componentsStore, usedBy, usedByHighAvailability, ...settings }: JsonObject): DescribedComponent {
+export function describe({ componentsStore, pluginTypes, usedBy, usedByHighAvailability, ...settings }: JsonObject): DescribedComponent {
   return {
     settings,
     componentsStore: componentsStore as string | undefined,
+    pluginTypes: pluginTypes as string[] | undefined,
     usedBy: usedBy as SessionName[] | undefined,
     usedByHighAvailability: usedByHighAvailability === true,
   }

@@ -13,36 +13,49 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Checkbox, ConfigProvider, Flex, Input, InputNumber, Radio, Select, Space, TimePicker, Tooltip } from 'antd'
+import { Button, Checkbox, ConfigProvider, Flex, Input, InputNumber, Radio, Select, Space, TimePicker, Tooltip, Typography } from 'antd'
 import { DeleteOutlined } from '@ant-design/icons'
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
 import { DURATION_UNITS, durationIn, type DurationUnit, formatDuration, parseDuration } from './duration'
-import { isPlaceholder, SECRET_MASK, type JsonValue } from './schema'
+import { SECRET_MASK, codeName, isCode, isPlaceholder, type JsonValue } from './schema'
 
 dayjs.extend(customParseFormat)
 
-interface OrPlaceholderProps {
+interface OrNoneProps {
   value: JsonValue | undefined
   onChange: (value: JsonValue | undefined) => void
   /**
-   * The setting's own editor, which cannot hold a placeholder.
+   * The setting's own editor.
    */
   children: ReactNode
 }
 
+interface OrPlaceholderProps extends OrNoneProps {
+  /**
+   * In a row with no label above it, whose space the button would take.
+   */
+  unlabelled?: boolean
+}
+
+const IN_LABEL_ROW: CSSProperties = { position: 'absolute', right: 0, bottom: '100%', height: 30, paddingBottom: 8 }
+
 /**
  * Lets any setting hold a `${...}` in place of a value of its type. Text that is not one is not kept: the setting goes
- * back to the value it had.
+ * back to the value it had. The button only shows on the field in use, as nearly every field of a form has one.
  */
-export function OrPlaceholder({ value, onChange, children }: OrPlaceholderProps) {
+export function OrPlaceholder({ value, onChange, unlabelled, children }: OrPlaceholderProps) {
   const [typed, setTyped] = useState<string>()
   const [replaced, setReplaced] = useState<JsonValue>()
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   const { componentDisabled } = ConfigProvider.useConfig()
   const start = () => {
     setTyped(isPlaceholder(value) ? value : '')
     setReplaced(isPlaceholder(value) ? undefined : value)
+    setHovered(false)
+    setFocused(false)
   }
   if (typed !== undefined || isPlaceholder(value)) {
     return (
@@ -62,11 +75,25 @@ export function OrPlaceholder({ value, onChange, children }: OrPlaceholderProps)
   }
   if (componentDisabled) return children
   return (
-    <Flex gap={4} align="center">
+    <Flex
+      gap={4}
+      align="center"
+      style={{ position: 'relative' }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+    >
       <div style={{ flex: '1 1 0', minWidth: 0 }}>{children}</div>
       <Tooltip title="Read it from elsewhere, such as ${env:NAME}">
-        <Button type="text" size="small" onClick={start} aria-label="Use a placeholder" style={{ opacity: 0.45, paddingInline: 4 }}>
-          {'${ }'}
+        <Button
+          type="link"
+          size="small"
+          onClick={start}
+          aria-label="Use a placeholder"
+          style={{ opacity: hovered || focused ? 1 : 0, paddingInline: 4, fontSize: 12, ...(unlabelled ? {} : IN_LABEL_ROW) }}
+        >
+          {unlabelled ? '${ }' : 'Use a placeholder'}
         </Button>
       </Tooltip>
     </Flex>
@@ -76,7 +103,7 @@ export function OrPlaceholder({ value, onChange, children }: OrPlaceholderProps)
 /**
  * For a setting whose null means something of its own, such as not waiting; left out, it has its default.
  */
-export function OrNone({ value, onChange, children }: OrPlaceholderProps) {
+export function OrNone({ value, onChange, children }: OrNoneProps) {
   return (
     <Flex gap={8} align="center">
       <div style={{ flex: '1 1 0', minWidth: 0 }}>{value === null ? <Input disabled value="None" /> : children}</div>
@@ -128,6 +155,17 @@ export function SecretEditor({ value, onChange, removable = true }: SecretEditor
   )
 }
 
+/**
+ * Shows what no form can edit.
+ */
+export function CodeValue({ value }: { value: { javaType: string } }) {
+  return (
+    <Tooltip title={`Set in code: ${value.javaType}`}>
+      <Input disabled value={codeName(value)} />
+    </Tooltip>
+  )
+}
+
 interface ListEditorProps {
   value: JsonValue[]
   onChange: (value: JsonValue[] | undefined) => void
@@ -135,34 +173,71 @@ interface ListEditorProps {
    * What to choose from; another value can still be typed, such as a placeholder.
    */
   choices?: string[]
+  /**
+   * The type of the objects it names, when it does.
+   */
+  objectsType?: string
   numbers: boolean
 }
 
-export function ListEditor({ value, onChange, choices, numbers }: ListEditorProps) {
+export function ListEditor({ value, onChange, choices, objectsType, numbers }: ListEditorProps) {
+  const { componentDisabled } = ConfigProvider.useConfig()
+  const noneOf = !componentDisabled && !choices?.length ? objectsType : undefined
   return (
     <Select
       mode="tags"
-      open={choices?.length ? undefined : false}
-      value={value.map(String)}
-      placeholder={choices ? (choices.length > 0 ? 'Not set' : 'The application registers none') : 'Type a value and press enter'}
+      open={choices?.length || noneOf ? undefined : false}
+      value={value.map((item) => (isCode(item) ? codeName(item) : String(item)))}
+      placeholder={noneOf ? `No ${noneOf} available` : componentDisabled || choices ? 'Not set' : 'Type a value and press enter'}
+      notFoundContent={noneOf && <ProvidingObjects type={noneOf} />}
       options={choices?.map((choice) => ({ value: choice, label: choice }))}
       onChange={(next: string[]) => onChange(next.length > 0 ? next.map((item) => (numbers && item.trim() !== '' && !Number.isNaN(Number(item)) ? Number(item) : item)) : undefined)}
     />
   )
 }
 
-export function ReferenceEditor({ value, choices, onChange }: { value?: string; choices: string[]; onChange: (value: string | undefined) => void }) {
+interface ReferenceEditorProps {
+  value?: string
+  choices: string[]
+  /**
+   * The type of the object it names.
+   */
+  type: string
+  required?: boolean
+  onChange: (value: string | undefined) => void
+}
+
+export function ReferenceEditor({ value, choices, type, required, onChange }: ReferenceEditorProps) {
+  const { componentDisabled } = ConfigProvider.useConfig()
+  const available = componentDisabled || choices.length > 0
   return (
     <Select
       allowClear
       showSearch
       value={value}
-      placeholder={choices.length > 0 ? 'Not set' : 'The application registers none'}
-      notFoundContent="The application registers none for this setting"
+      placeholder={!available ? `No ${type} available` : required ? `Choose ${withArticle(type)}` : 'Not set'}
+      notFoundContent={available ? undefined : <ProvidingObjects type={type} />}
       onChange={(next) => onChange(next ?? undefined)}
       options={choices.map((choice) => ({ value: choice, label: choice }))}
     />
   )
+}
+
+/**
+ * How to have something to choose from.
+ */
+function ProvidingObjects({ type }: { type: string }) {
+  return (
+    <Typography.Text type="secondary" style={{ whiteSpace: 'normal' }}>
+      The application has to provide one in its code: register {withArticle(type)} on the engine under a name, or declare a bean
+      in Spring Boot, then restart it.{' '}
+      <a href="https://staffix.lolaf.org/getting-started/#objects-of-your-application" target="_blank" rel="noreferrer" onMouseDown={(event) => event.stopPropagation()}>How to</a>
+    </Typography.Text>
+  )
+}
+
+function withArticle(type: string): string {
+  return `${/^[AEIOU]/.test(type) ? 'an' : 'a'} ${type}`
 }
 
 /**

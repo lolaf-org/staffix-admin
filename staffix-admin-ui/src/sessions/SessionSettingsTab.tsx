@@ -138,7 +138,7 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
           : 'Restart it on the new settings now (it is logged out and disconnected, then reconnects), or keep it running on its current ones until it next connects?'}
       </Modal>
       <ChangeProblems invalid={invalid} error={update.error} />
-      <Typography.Text type="secondary">Hover a label for the setting's name and what it does.</Typography.Text>
+      <Typography.Text type="secondary">Hover a label for the setting's name and what it does. Any setting can hold a placeholder, such as {'${env:NAME}'}.</Typography.Text>
       <SchemaForm
         schema={schema.data as JsonSchema}
         value={current}

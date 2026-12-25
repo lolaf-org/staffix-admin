@@ -13,14 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Alert, Button, Checkbox, Flex, Form, Modal, Select, Skeleton } from 'antd'
+import { DeleteOutlined } from '@ant-design/icons'
+import { Alert, App, Button, Checkbox, Flex, Modal, Skeleton } from 'antd'
 import { useState } from 'react'
-import { useComponentDocument, useComponentSchemas, useComponentTypes, useReplaceComponent, type ComponentRef } from '../api/queries'
+import { useComponentDocument, useComponentSchemas, useRemoveComponent, useReplaceComponent, type ComponentRef } from '../api/queries'
+import { WriteBlock, WriteButton } from '../sessions/WriteButton'
 import { ChangeProblems } from '../settings/ChangeProblems'
 import { problems, sameJson, withConstants, type JsonObject } from '../settings/schema'
 import { SchemaForm } from '../settings/SchemaForm'
 import { NodesHint } from './NodesHint'
-import { instanceIdPath, typeName } from './kinds'
+import { instanceIdPath } from './kinds'
 
 interface Props {
   componentRef: ComponentRef
@@ -28,33 +30,41 @@ interface Props {
    * How many sessions use it, which then have to move to the new settings.
    */
   sessions: number
-  onClose: () => void
 }
 
 /**
- * Replaces a component, under the same instance id. All but a session plugin, whose type sessions name, may change type.
+ * A component's settings, saved by replacing it under the same instance id and with the same type.
  */
-export function EditComponentModal({ componentRef, sessions, onClose }: Props) {
-  const { engineId, kind, instanceId } = componentRef
-  const stored = useComponentDocument(componentRef)
-  const types = useComponentTypes(engineId)
+export function ComponentEditor({ componentRef, sessions }: Props) {
+  const { engineId, kind } = componentRef
+  const document = useComponentDocument(componentRef)
   const replace = useReplaceComponent(componentRef)
   const [draft, setDraft] = useState<JsonObject>()
   const [invalid, setInvalid] = useState<string[]>([])
   const [toSave, setToSave] = useState<JsonObject>()
   const [acceptMessagesLoss, setAcceptMessagesLoss] = useState(false)
-  const storedDocument = (stored.data ?? {}) as JsonObject
-  const document = draft ?? storedDocument
-  const schemaOf = useComponentSchemas(engineId, document)
-  const type = document.type as string | undefined
+  const stored = (document.data ?? {}) as JsonObject
+  const current = draft ?? stored
+  const schemaOf = useComponentSchemas(engineId, current)
+  const type = current.type as string | undefined
   const schema = type === undefined ? undefined : schemaOf(type)
-  const changed = draft !== undefined && !sameJson(draft, storedDocument)
+  const changed = draft !== undefined && !sameJson(draft, stored)
 
+  if (document.isPending) return <Skeleton active />
+  if (document.isError) return <Alert type="error" title={document.error.message} />
+
+  const discard = () => {
+    setDraft(undefined)
+    setInvalid([])
+    replace.reset()
+  }
   const write = (complete: JsonObject, restart: boolean) =>
-    replace.mutate({ document: complete, restart, acceptMessagesLoss }, { onSuccess: onClose, onSettled: () => setToSave(undefined) })
-
+    replace.mutate({ document: complete, restart, acceptMessagesLoss }, {
+      onSuccess: () => setDraft(undefined),
+      onSettled: () => setToSave(undefined),
+    })
   const save = () => {
-    const complete = withConstants(schema!, document)
+    const complete = withConstants(schema!, current)
     const found = problems(schema!, complete, schemaOf)
     setInvalid(found)
     if (found.length > 0) return
@@ -65,37 +75,19 @@ export function EditComponentModal({ componentRef, sessions, onClose }: Props) {
 
   const restarting = replace.isPending && replace.variables.restart
   const savingForLater = replace.isPending && !replace.variables.restart
-  const choices = types.data?.filter((each) => each.kind === kind && (each.described || each.type === type)) ?? []
 
   return (
-    <Modal title={`${instanceId} on ${engineId}`} open onCancel={onClose} onOk={save} okText="Save" width={900}
-           okButtonProps={{ loading: replace.isPending, disabled: !changed || !schema }}>
-      {stored.isPending ? <Skeleton active /> : stored.isError ? <Alert type="error" title={stored.error.message} /> : (
-        <Flex vertical gap={12}>
-          {kind !== 'session-plugin' && (
-            <Form layout="vertical" component="div">
-              <Form.Item label="Type" extra="Another type starts from its own defaults, under the same instance ID.">
-                <Select
-                  showSearch
-                  value={type}
-                  onChange={(next: string) => setDraft(next === storedDocument.type ? undefined : {
-                    type: next,
-                    ...(document.instanceId === undefined ? {} : { instanceId: document.instanceId }),
-                  })}
-                  options={choices.map((each) => ({ value: each.type, label: typeName(each.type) }))}
-                />
-              </Form.Item>
-            </Form>
-          )}
-          <NodesHint engineId={engineId} />
-          <ChangeProblems invalid={invalid} error={replace.error} />
-          {schema === undefined && <Skeleton active />}
-          {schema && (
-            <SchemaForm key={type} schema={schema} value={document} onChange={setDraft} schemaOf={schemaOf}
-                        readOnly={[instanceIdPath(document, schemaOf).join('.')]} />
-          )}
-        </Flex>
-      )}
+    <Flex vertical gap={12}>
+      <Flex gap={8} wrap>
+        <Button type="primary" disabled={!changed || !schema} loading={replace.isPending} onClick={save}>Save</Button>
+        <Button disabled={!changed} onClick={discard}>Discard</Button>
+        <RemoveButton componentRef={componentRef} blocked={sessions > 0 ? USED_BY_SESSIONS : undefined} />
+      </Flex>
+      {changed && <NodesHint engineId={engineId} />}
+      <ChangeProblems invalid={invalid} error={replace.error} />
+      {schema ? (
+        <SchemaForm schema={schema} value={current} onChange={setDraft} schemaOf={schemaOf} readOnly={[instanceIdPath(current, schemaOf).join('.')]} />
+      ) : <Skeleton active />}
       <Modal
         title={sessions === 1 ? 'A session uses it' : `${sessions} sessions use it`}
         open={toSave !== undefined}
@@ -117,6 +109,24 @@ export function EditComponentModal({ componentRef, sessions, onClose }: Props) {
           )}
         </Flex>
       </Modal>
-    </Modal>
+    </Flex>
+  )
+}
+
+export const USED_BY_SESSIONS = 'Sessions use it: have them name another first'
+
+/**
+ * Off, saying why, for what the engine would refuse; it refuses more, such as removing the last message store.
+ */
+export function RemoveButton({ componentRef, blocked }: { componentRef: ComponentRef; blocked?: string }) {
+  const remove = useRemoveComponent(componentRef)
+  const { message } = App.useApp()
+  return (
+    <WriteBlock value={blocked}>
+      <WriteButton danger icon={<DeleteOutlined />} loading={remove.isPending} confirm={`Remove ${componentRef.instanceId} from ${componentRef.engineId}?`}
+                   onConfirm={() => remove.mutate(undefined, { onError: (error) => message.error(error.message) })}>
+        Remove
+      </WriteButton>
+    </WriteBlock>
   )
 }

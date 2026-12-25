@@ -76,9 +76,10 @@ session's id always restarts it.
 - Application settings the session's application declares are listed with their descriptions. A secret one is typed
   blind, and left empty keeps its value; the bin beside it removes the value. Certificates stay as the engine's files configure them.
 - Any setting can be read from elsewhere through a placeholder such as `${env:NAME}`: type it in a text field, or
-  use the `${ }` button beside a field of another type. The field then shows the placeholder, not the value it resolves to. It
-  can be replaced by another placeholder; the engine refuses a plain value, as the value belongs to the placeholder's
-  source. A secret whose placeholder has a default stays hidden, as the default may be the secret.
+  point at a field of another type and use the "Use a placeholder" button that shows above it. The field then shows the
+  placeholder, not the value it resolves to. It can be replaced by another placeholder; the engine refuses a plain
+  value, as the value belongs to the placeholder's source. A secret whose placeholder has a default stays hidden, as the
+  default may be the secret.
 - A store backed by files keeps the change. One held in memory loses it when the engine restarts, as the tab says.
 - Every change is audited by the names of the fields it changed, never their values.
 

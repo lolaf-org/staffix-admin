@@ -21,11 +21,11 @@ import { useEngineComponents, useEngines } from '../api/queries'
 import { WriteButton } from '../sessions/WriteButton'
 import type { JsonObject } from '../settings/schema'
 import { AddComponentModal } from './AddComponentModal'
-import { ComponentActions } from './ComponentActions'
 import { ComponentGuides } from './ComponentGuides'
+import { ComponentSettings } from './ComponentSettings'
 import { Users, UsersTags } from './ComponentUsers'
 import { describe, kindsOf, typeChain, type ChangeableKind, type ComponentKind, type ComponentsStore, type DescribedComponent } from './kinds'
-import { SettingsView } from './SettingsView'
+import { simpleName } from '../sessions/sessionComponentFields'
 
 /**
  * What each engine runs with, and changes to it. The engine lives in the URL, so a view can be shared.
@@ -102,9 +102,8 @@ function KindCard({ engineId, kind, stores }: { engineId: string; kind: Componen
       ) : (
         <Collapse
           size="small"
-          destroyOnHidden
           items={kind.components.map(describe).map((component, index) => ({
-            key: `${String(component.settings.type)} ${String(component.settings.instanceId)} ${index}`,
+            key: keyOf(kind, component, index),
             label: (
               <Space wrap>
                 <Typography.Text strong>{String(component.settings.instanceId ?? 'default')}</Typography.Text>
@@ -120,6 +119,14 @@ function KindCard({ engineId, kind, stores }: { engineId: string; kind: Componen
   )
 }
 
+/**
+ * The same after a change, so the component stays open: only session plugins share an id, and they keep their type.
+ */
+function keyOf({ changeable }: ComponentKind, { settings }: DescribedComponent, index: number): string {
+  if (!changeable) return String(index)
+  return changeable === 'session-plugin' ? `${String(settings.type)} ${String(settings.instanceId)}` : String(settings.instanceId)
+}
+
 interface ComponentProps {
   engineId: string
   kind?: ChangeableKind
@@ -130,11 +137,11 @@ interface ComponentProps {
 function Component({ engineId, kind, component, store }: ComponentProps) {
   return (
     <Flex vertical gap={12}>
-      {kind && store && <ComponentActions engineId={engineId} kind={kind} component={component} />}
-      {component.componentsStore !== undefined && <ComponentGuides engineId={engineId} settings={component.settings} />}
+      <ComponentGuides engineId={engineId} settings={component.settings} />
       <Users engineId={engineId} {...component} />
       {store && <Typography.Text type="secondary">Held by components store {store.instanceId}, which {afterRestart(store)}</Typography.Text>}
-      <SettingsView settings={component.settings} />
+      {component.pluginTypes && <Typography.Text type="secondary">Plugin type: {component.pluginTypes.map(simpleName).join(', ')}</Typography.Text>}
+      <ComponentSettings engineId={engineId} component={component} kind={store && kind} />
     </Flex>
   )
 }
