@@ -193,7 +193,7 @@ export function useSessionSettingsSchema(engineId: string) {
  * The schemas of the types of component a document holds, its own included. A type that does not describe itself has none.
  */
 export function useComponentSchemas(engineId: string, document: JsonObject): SchemaOf {
-  const types = [...new Set(componentTypesIn(document))]
+  const types = componentTypesIn(document)
   const schemas = useQueries({
     queries: types.map((type) => ({
       queryKey: ['componentSchema', engineId, type],
@@ -208,10 +208,13 @@ export function useComponentSchemas(engineId: string, document: JsonObject): Sch
   }
 }
 
-function componentTypesIn(value: JsonValue): string[] {
-  if (Array.isArray(value)) return value.flatMap(componentTypesIn)
-  if (!isObject(value)) return []
-  return [...(typeof value.type === 'string' ? [value.type] : []), ...Object.values(value).flatMap(componentTypesIn)]
+/**
+ * A component's type and those of the components it holds, each once, outermost first.
+ */
+export function componentTypesIn(value: JsonValue): string[] {
+  const children = Array.isArray(value) ? value : isObject(value) ? Object.values(value) : []
+  const own = isObject(value) && typeof value.type === 'string' ? [value.type] : []
+  return [...new Set([...own, ...children.flatMap(componentTypesIn)])]
 }
 
 export type SessionSettingsStore = Schemas['SessionSettingsStore']
@@ -226,8 +229,7 @@ export function useSessionSettingsStores(engineId: string) {
 }
 
 /**
- * Every component the engine was built with, by kind. Static for the engine's life, but read again on each visit, as
- * an engine may have restarted on another configuration.
+ * Every component the engine has now, by kind, with what uses it.
  */
 export function useEngineComponents(engineId: string) {
   return useQuery({

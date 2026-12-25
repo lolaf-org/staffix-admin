@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import type { JsonObject } from '../settings/schema'
+import { isObject, type JsonObject, type JsonValue } from '../settings/schema'
 
 /**
  * The kinds an engine's components come in, as staffix's `GET components` keys them, with what an engine without one
@@ -29,6 +29,7 @@ const KINDS: Record<string, { label: string; none: string }> = {
   sessionsPlugins: { label: 'Session plugins', none: 'None' },
   adminApiExporters: { label: 'Admin API', none: 'None' },
   highAvailability: { label: 'High availability', none: 'None' },
+  componentsStores: { label: 'Components stores', none: 'None' },
 }
 
 export interface ComponentKind {
@@ -44,18 +45,43 @@ export function kindsOf(components: Record<string, JsonObject[]>): ComponentKind
   return [...known, ...others].map((key) => ({ key, ...(KINDS[key] ?? { label: key, none: 'None' }), components: components[key]! }))
 }
 
+export interface SessionName {
+  group: string
+  name: string
+}
+
+/**
+ * A component's settings apart from what the engine says of it, which it only knows for the kinds that can change while
+ * it runs.
+ */
+export interface DescribedComponent {
+  settings: JsonObject
+  componentsStore?: string
+  usedBy?: SessionName[]
+  usedByHighAvailability: boolean
+}
+
+export function describe({ componentsStore, usedBy, usedByHighAvailability, ...settings }: JsonObject): DescribedComponent {
+  return {
+    settings,
+    componentsStore: componentsStore as string | undefined,
+    usedBy: usedBy as SessionName[] | undefined,
+    usedByHighAvailability: usedByHighAvailability === true,
+  }
+}
+
 /**
  * A component's type and those of the components it wraps, outermost first.
  */
 export function typeChain(settings: JsonObject): string[] {
   const wrapped = Object.values(settings).filter(isComponent).flatMap(typeChain)
-  return [String(settings.type ?? 'unknown').replace(/^.*\$/, '').replace(/Settings$/, ''), ...wrapped]
+  return [typeName(String(settings.type ?? 'unknown')), ...wrapped]
 }
 
-export function isObject(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
+export function typeName(settingsClass: string): string {
+  return settingsClass.replace(/^.*\$/, '').replace(/Settings$/, '')
 }
 
-function isComponent(value: unknown): value is JsonObject {
+function isComponent(value: JsonValue): value is JsonObject {
   return isObject(value) && typeof value.type === 'string'
 }

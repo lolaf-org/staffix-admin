@@ -1,10 +1,16 @@
 # Components
 
-The Components tab shows what an engine is built with: pick an engine to see its components by kind, each with its
+The Components tab shows what an engine runs with: pick an engine to see its components by kind, each with its
 instance id, its type and its settings. A component wrapping another, such as an asynchronous monitoring plugin, shows
-both.
+both. The page is read only.
 
-The page is read only. An engine's components are set when it is built, by its code or its configuration.
+A message store, messages logger, messages pipeline, alerts publisher or session plugin also shows:
+
+- What uses it: the sessions whose settings choose it, by name or by default, each a link to the session, and high
+  availability.
+- What it is, with staffix's guide to it: advice for production, how it behaves, what to do when something is wrong, and
+  the JVM options it needs. A component of your own has a guide once it describes itself with staffix's Maven plugin.
+- The components store holding it, and whether that store keeps a change when the engine restarts.
 
 - Settings keep the names they have in staffix, so they can be looked up in its documentation. A setting left at its
   default shows that default.
@@ -16,5 +22,3 @@ The page is read only. An engine's components are set when it is built, by its c
 
 Every role can open the page. The console reads the components from the engine's HTTP admin API (staffix's
 `GET components`), so an engine that does not answer shows an error instead.
-
-An engine on a staffix version older than 0.9.3 lists only its messages loggers and session plugins.

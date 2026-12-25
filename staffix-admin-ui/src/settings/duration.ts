@@ -25,6 +25,8 @@ export const DURATION_UNITS = [
   { value: 'ms', label: 'milliseconds', seconds: 0.001 },
 ] as const
 
+const HALF_NANOSECOND = 5e-10
+
 export type DurationUnit = (typeof DURATION_UNITS)[number]['value']
 
 const ISO = /^(-)?P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/
@@ -34,7 +36,7 @@ export function parseDuration(iso: string): { amount: number; unit: DurationUnit
   if (!match) return undefined
   const [, negative, days, hours, minutes, seconds] = match
   const total = (Number(days ?? 0) * 86400 + Number(hours ?? 0) * 3600 + Number(minutes ?? 0) * 60 + Number(seconds ?? 0)) * (negative ? -1 : 1)
-  const unit = (total === 0 ? DURATION_UNITS.find((u) => u.value === 's') : DURATION_UNITS.find((u) => isWhole(total / u.seconds))) ?? DURATION_UNITS[DURATION_UNITS.length - 1]!
+  const unit = (total === 0 ? DURATION_UNITS.find((u) => u.value === 's') : DURATION_UNITS.find((u) => isMultiple(total, u.seconds))) ?? DURATION_UNITS[DURATION_UNITS.length - 1]!
   return { amount: round(total / unit.seconds), unit: unit.value }
 }
 
@@ -55,11 +57,11 @@ export function durationIn(unit: DurationUnit, iso: string): number | undefined 
 
 export function formatDuration(amount: number, unit: DurationUnit): string {
   const seconds = round(amount * DURATION_UNITS.find((u) => u.value === unit)!.seconds)
-  return `PT${seconds}S`
+  return `PT${seconds.toFixed(9).replace(/\.?0+$/, '')}S`
 }
 
-function isWhole(value: number): boolean {
-  return Math.abs(value - Math.round(value)) < 1e-9
+function isMultiple(seconds: number, unit: number): boolean {
+  return Math.abs(Math.round(seconds / unit) * unit - seconds) < HALF_NANOSECOND
 }
 
 /**

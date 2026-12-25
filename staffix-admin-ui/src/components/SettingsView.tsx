@@ -16,13 +16,8 @@
 import { LockOutlined } from '@ant-design/icons'
 import { Descriptions, Flex, Tag, Tooltip, Typography } from 'antd'
 import { durationLabel } from '../settings/duration'
-import { isPlaceholder, type JsonObject, type JsonValue } from '../settings/schema'
-import { isObject } from './kinds'
+import { isObject, isPlaceholder, SECRET_MASK, type JsonObject, type JsonValue } from '../settings/schema'
 
-/**
- * What staffix sends for a secret that is set; one that is not set is null.
- */
-const SECRET_MASK = '******'
 const DURATION = /^-?PT?\d/
 
 /**

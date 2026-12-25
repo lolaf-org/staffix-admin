@@ -63,6 +63,17 @@ export interface JsonSchema {
   'x-staffix-minimum'?: string
   'x-staffix-exclusiveMinimum'?: string
   'x-staffix-powerOfTwo'?: boolean
+  /**
+   * What a component's schema says of the component itself.
+   */
+  'x-staffix'?: { guide?: ComponentGuide; jvmFlags?: string[] }
+}
+
+export interface ComponentGuide {
+  summary: string
+  behaviour?: string[]
+  production?: string[]
+  failures?: { symptom: string; fix: string }[]
 }
 
 /**
