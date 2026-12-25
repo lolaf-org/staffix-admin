@@ -177,7 +177,7 @@ function Section(props: EditorProps) {
 }
 
 function ReadOnly({ when, children }: { when: boolean; children: ReactNode }) {
-  return when ? <Form component={false} disabled>{children}</Form> : <>{children}</>
+  return when ? <Form component={false} layout="vertical" requiredMark="optional" disabled>{children}</Form> : <>{children}</>
 }
 
 function FieldItem({ path, node, root, required, value, children }: EditorProps & { required?: boolean; children: ReactNode }) {

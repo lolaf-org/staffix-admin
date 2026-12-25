@@ -13,29 +13,35 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { isObject, type JsonObject, type JsonValue } from '../settings/schema'
+import { isObject, type JsonObject, type JsonValue, type SchemaOf } from '../settings/schema'
 
 /**
  * The kinds an engine's components come in, as staffix's `GET components` keys them, with what an engine without one
  * does; a kind this console does not know is shown under its key.
  */
-const KINDS: Record<string, { label: string; none: string }> = {
+const KINDS: Record<string, { label: string; none: string; changeable?: ChangeableKind }> = {
   applicationFactories: { label: 'Application factories', none: 'None' },
   sessionsSettingsStores: { label: 'Session settings stores', none: 'None' },
-  messagesStores: { label: 'Message stores', none: 'None' },
-  messagesLoggers: { label: 'Messages loggers', none: 'None: messages are not logged' },
-  messagesPipelines: { label: 'Messages pipelines', none: 'None: sessions store and log on their own thread' },
-  alertsPublishers: { label: 'Alerts publishers', none: 'None: alerts are evaluated but published nowhere' },
-  sessionsPlugins: { label: 'Session plugins', none: 'None' },
+  messagesStores: { label: 'Message stores', none: 'None', changeable: 'messages-store' },
+  messagesLoggers: { label: 'Messages loggers', none: 'None: messages are not logged', changeable: 'messages-logger' },
+  messagesPipelines: { label: 'Messages pipelines', none: 'None: sessions store and log on their own thread', changeable: 'messages-pipeline' },
+  alertsPublishers: { label: 'Alerts publishers', none: 'None: alerts are evaluated but published nowhere', changeable: 'alerts-publisher' },
+  sessionsPlugins: { label: 'Session plugins', none: 'None', changeable: 'session-plugin' },
   adminApiExporters: { label: 'Admin API', none: 'None' },
   highAvailability: { label: 'High availability', none: 'None' },
   componentsStores: { label: 'Components stores', none: 'None' },
 }
 
+/**
+ * The kinds that can change while an engine runs, as its API names them.
+ */
+export type ChangeableKind = 'messages-store' | 'messages-logger' | 'messages-pipeline' | 'alerts-publisher' | 'session-plugin'
+
 export interface ComponentKind {
   key: string
   label: string
   none: string
+  changeable?: ChangeableKind
   components: JsonObject[]
 }
 
@@ -43,6 +49,24 @@ export function kindsOf(components: Record<string, JsonObject[]>): ComponentKind
   const known = Object.keys(KINDS).filter((key) => key in components)
   const others = Object.keys(components).filter((key) => !(key in KINDS))
   return [...known, ...others].map((key) => ({ key, ...(KINDS[key] ?? { label: key, none: 'None' }), components: components[key]! }))
+}
+
+/**
+ * Where the document holds the component's instance id: a wrapper has that of the component it wraps.
+ */
+export function instanceIdPath(document: JsonObject, schemaOf: SchemaOf): string[] {
+  const wrapping = typeof document.type === 'string' ? schemaOf(document.type)?.['x-staffix']?.instanceIdFrom : undefined
+  if (!wrapping) return ['instanceId']
+  const wrapped = document[wrapping]
+  return [wrapping, ...(isObject(wrapped) ? instanceIdPath(wrapped, schemaOf) : ['instanceId'])]
+}
+
+/**
+ * What holds the components that can change while the engine runs.
+ */
+export interface ComponentsStore {
+  instanceId: string
+  persistent: boolean
 }
 
 export interface SessionName {

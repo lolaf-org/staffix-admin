@@ -38,6 +38,8 @@ public class SessionComponents {
     @Singular
     List<String> messagesPipelines;
     @Singular
+    List<String> alertsPublishers;
+    @Singular
     List<SessionsPlugin> sessionsPlugins;
 
     @Value

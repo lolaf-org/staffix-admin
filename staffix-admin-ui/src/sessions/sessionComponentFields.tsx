@@ -35,6 +35,7 @@ export const COMPONENT_FIELDS = {
   messagesStore: 'fixMessageStoreInstanceId',
   messagesLogger: 'fixMessageLoggerInstanceId',
   messagesPipeline: 'fixMessagesPipelineInstanceId',
+  alertsPublisher: 'fixAlertsPublisherInstanceId',
   sessionsPlugins: 'fixSessionPluginsInstanceIds',
 } as const
 
@@ -61,6 +62,9 @@ export function sessionComponentOverrides(components: SessionComponents | undefi
     [COMPONENT_FIELDS.messagesPipeline]: (props) => (
       <ComponentSelect {...props} choices={components.messagesPipelines} what="messages pipeline" />
     ),
+    [COMPONENT_FIELDS.alertsPublisher]: (props) => (
+      <ComponentSelect {...props} choices={components.alertsPublishers} what="alerts publisher" anyWhenNone />
+    ),
     [COMPONENT_FIELDS.sessionsPlugins]: (props) => <PluginsEditor {...props} plugins={components.sessionsPlugins} />,
   }
 }
@@ -71,7 +75,7 @@ interface ComponentSelectProps {
   choices: string[]
   what: string
   /**
-   * With none of these to choose from, any id is accepted, as the engine does for messages loggers.
+   * With none of these to choose from, any id is accepted, as the engine does for messages loggers and alerts publishers.
    */
   anyWhenNone?: boolean
 }

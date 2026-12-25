@@ -15,7 +15,7 @@
  */
 import { Alert, Button, Flex, Modal, Skeleton, Typography } from 'antd'
 import { useContext, useState } from 'react'
-import { ApiError, type Schemas } from '../api/client'
+import type { Schemas } from '../api/client'
 import {
   useApplicationSettings,
   useCanWrite,
@@ -29,6 +29,7 @@ import {
 } from '../api/queries'
 import { pairOf, REPLICATED_CHANGE_HINT } from '../ha/pairs'
 import { ApplicationSettingsEditor } from '../settings/ApplicationSettingsEditor'
+import { ChangeProblems } from '../settings/ChangeProblems'
 import { SchemaForm } from '../settings/SchemaForm'
 import { WriteBlock } from './WriteButton'
 import { problems, sameJson, withConstants, type JsonObject, type JsonSchema } from '../settings/schema'
@@ -64,7 +65,6 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
   const store = stores.data?.find((s) => s.instanceId === detail.sessionSettingsStore)
   const editable = canWrite && !blocked && detail.sessionSettingsStore !== undefined
   const acceptor = detail.summary.type === 'ACCEPTOR'
-  const error = update.error
   const live = detail.summary.status === 'LOGGED_IN'
   const idChanges = !sameJson(current.fixSessionId, stored.fixSessionId)
 
@@ -137,14 +137,7 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
           ? 'Changing its id replaces the session: it is logged out and disconnected, then runs under the new id.'
           : 'Restart it on the new settings now (it is logged out and disconnected, then reconnects), or keep it running on its current ones until it next connects?'}
       </Modal>
-      {invalid.length > 0 && <Alert type="error" title="Fix these fields first" description={<Problems list={invalid} />} />}
-      {error && (
-        <Alert
-          type="error"
-          title={error.message}
-          description={error instanceof ApiError && error.problems.length > 0 ? <Problems list={error.problems} /> : undefined}
-        />
-      )}
+      <ChangeProblems invalid={invalid} error={update.error} />
       <Typography.Text type="secondary">Hover a label for the setting's name and what it does.</Typography.Text>
       <SchemaForm
         schema={schema.data as JsonSchema}
@@ -170,15 +163,5 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
         }}
       />
     </Flex>
-  )
-}
-
-function Problems({ list }: { list: string[] }) {
-  return (
-    <ul style={{ margin: 0, paddingLeft: 20 }}>
-      {list.map((problem) => (
-        <li key={problem}>{problem}</li>
-      ))}
-    </ul>
   )
 }

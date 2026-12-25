@@ -77,7 +77,7 @@ class HttpEngineGatewayTest {
 
     private static final String SESSION_COMPONENTS = """
             {"applicationFactories":[{"instanceId":"default","applicationIds":["orders"]}],"messagesStores":["default"],
-             "messagesLoggers":["otlp"],"messagesPipelines":["async","default"],
+             "messagesLoggers":["otlp"],"messagesPipelines":["async","default"],"alertsPublishers":["mail"],
              "sessionsPlugins":[{"instanceId":"metrics","pluginTypes":["org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager"]}]}
             """;
 
@@ -940,6 +940,7 @@ class HttpEngineGatewayTest {
                 .messagesLogger("otlp")
                 .messagesPipeline("async")
                 .messagesPipeline("default")
+                .alertsPublisher("mail")
                 .sessionsPlugin(SessionComponents.SessionsPlugin.builder()
                         .instanceId("metrics").pluginType("org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager").build())
                 .build());

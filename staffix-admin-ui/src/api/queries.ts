@@ -208,6 +208,88 @@ export function useComponentSchemas(engineId: string, document: JsonObject): Sch
   }
 }
 
+export type ComponentType = Schemas['ComponentType']
+
+/**
+ * Those the engine can add while it runs.
+ */
+export function useComponentTypes(engineId: string) {
+  return useQuery({
+    queryKey: ['componentTypes', engineId],
+    queryFn: () => call(api.GET('/api/engines/{engineId}/schemas/components', enginePath(engineId))),
+    staleTime: Infinity,
+  })
+}
+
+/**
+ * A component an engine can change while it runs. The type tells apart session plugins sharing an instance id.
+ */
+export interface ComponentRef {
+  engineId: string
+  kind: string
+  instanceId: string
+  type?: string
+}
+
+const COMPONENT = '/api/engines/{engineId}/components/{kind}/{instanceId}'
+
+function componentPath({ engineId, kind, instanceId }: ComponentRef) {
+  return { engineId, kind, instanceId }
+}
+
+/**
+ * The component's document as its store holds it, read again each time it is edited.
+ */
+export function useComponentDocument(ref: ComponentRef) {
+  return useQuery({
+    queryKey: ['componentDocument', ref.engineId, ref],
+    queryFn: () => call(api.GET(COMPONENT, { params: { path: componentPath(ref), query: { type: ref.type } } })),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
+}
+
+export function useAddComponent(engineId: string) {
+  return useComponentMutation(engineId, ({ store, document }: { store: string; document: JsonObject }) =>
+    call(api.POST('/api/engines/{engineId}/components-stores/{componentsStore}/components', {
+      params: { path: { engineId, componentsStore: store } },
+      body: document,
+    })), 'Component added')
+}
+
+export interface ComponentReplacement {
+  document: JsonObject
+  restart: boolean
+  acceptMessagesLoss: boolean
+}
+
+export function useReplaceComponent(ref: ComponentRef) {
+  return useComponentMutation(ref.engineId, ({ document, restart, acceptMessagesLoss }: ComponentReplacement) =>
+    call(api.PUT(COMPONENT, {
+      params: { path: componentPath(ref), query: { type: ref.type, restart, acceptMessagesLoss } },
+      body: document,
+    })), 'Component replaced')
+}
+
+export function useRemoveComponent(ref: ComponentRef) {
+  return useComponentMutation(ref.engineId, () =>
+    call(api.DELETE(COMPONENT, { params: { path: componentPath(ref), query: { type: ref.type } } })), 'Component removed')
+}
+
+/**
+ * Refreshes on a failure too: a component can be replaced while a session fails to restart on it.
+ */
+function useComponentMutation<V>(engineId: string, mutationFn: (variables: V) => Promise<unknown>, success: string) {
+  const queryClient = useQueryClient()
+  const { message } = App.useApp()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => { message.success(success) },
+    onSettled: () => Promise.all(['engineComponents', 'componentDocument', 'sessionComponents', 'groups'].map((key) => queryClient.invalidateQueries({ queryKey: [key, engineId] }))),
+  })
+}
+
 /**
  * A component's type and those of the components it holds, each once, outermost first.
  */
@@ -247,7 +329,6 @@ export function useSessionComponents(engineId: string) {
   return useQuery({
     queryKey: ['sessionComponents', engineId],
     queryFn: () => call(api.GET('/api/engines/{engineId}/session-components', enginePath(engineId))),
-    staleTime: Infinity,
     retry: false,
   })
 }

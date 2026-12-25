@@ -66,7 +66,14 @@ export interface JsonSchema {
   /**
    * What a component's schema says of the component itself.
    */
-  'x-staffix'?: { guide?: ComponentGuide; jvmFlags?: string[] }
+  'x-staffix'?: {
+    guide?: ComponentGuide
+    jvmFlags?: string[]
+    /**
+     * The setting holding the component whose instance id a wrapper takes as its own.
+     */
+    instanceIdFrom?: string
+  }
 }
 
 export interface ComponentGuide {

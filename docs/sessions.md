@@ -69,7 +69,7 @@ connects. Until then the session's box, its status and this tab say it runs on i
 session's id always restarts it.
 
 - A value the schema refuses, such as one out of bounds, is flagged under its field as it is typed.
-- The factory, application, store, logger, messages pipeline and plugins are picked from what the engine has. A value
+- The factory, application, store, logger, messages pipeline, alerts publisher and plugins are picked from what the engine has. A value
   it does not know is shown and flagged, and the engine refuses it at save. The messages pipeline is what stores
   and logs the session's messages, on the session's own thread or
   [off it](https://staffix.lolaf.org/stores-and-loggers/#taking-io-off-the-session-thread).

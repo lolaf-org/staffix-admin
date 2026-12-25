@@ -253,6 +253,7 @@ class SessionsControllerTest {
                 .andExpect(jsonPath("$.messagesStores[0]").value("default"))
                 .andExpect(jsonPath("$.messagesLoggers").isNotEmpty())
                 .andExpect(jsonPath("$.messagesPipelines[0]").value("default"))
+                .andExpect(jsonPath("$.alertsPublishers[0]").value("default"))
                 .andExpect(jsonPath("$.sessionsPlugins[0].pluginTypes[0]").value("org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager"));
     }
 

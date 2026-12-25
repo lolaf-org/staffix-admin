@@ -13,9 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Alert, Form, Modal, Select, Skeleton, Tag } from 'antd'
+import { Alert, Flex, Form, Modal, Select, Skeleton, Tag } from 'antd'
 import { useEffect, useState } from 'react'
-import { ApiError, type Schemas } from '../api/client'
+import type { Schemas } from '../api/client'
 import {
   fetchSessionSettings,
   useAddSession,
@@ -28,6 +28,7 @@ import {
 } from '../api/queries'
 import { pairOf, REPLICATED_CHANGE_HINT } from '../ha/pairs'
 import { ApplicationSettingsEditor } from '../settings/ApplicationSettingsEditor'
+import { ChangeProblems } from '../settings/ChangeProblems'
 import { SchemaForm } from '../settings/SchemaForm'
 import { problems, SECRET_MASK, withConstants, type JsonObject, type JsonSchema } from '../settings/schema'
 import { sessionComponentOverrides } from './sessionComponentFields'
@@ -138,15 +139,9 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
           </Form>
           {pairOf(pairs.data ?? [], engineId) && <Alert type="info" title={REPLICATED_CHANGE_HINT} style={{ marginBottom: 12 }} />}
           {secretsDropped && <Alert type="info" title="Secret application settings are not copied: type them again." style={{ marginBottom: 12 }} />}
-          {invalid.length > 0 && <Alert type="error" title="Fix these fields first" description={invalid.join(', ')} style={{ marginBottom: 12 }} />}
-          {add.error && (
-            <Alert
-              type="error"
-              title={add.error.message}
-              description={add.error instanceof ApiError && add.error.problems.length > 0 ? add.error.problems.join(', ') : undefined}
-              style={{ marginBottom: 12 }}
-            />
-          )}
+          <Flex vertical gap={12} style={{ marginBottom: 12 }}>
+            <ChangeProblems invalid={invalid} error={add.error} />
+          </Flex>
           <SchemaForm
             schema={schema.data as JsonSchema}
             value={draft}
