@@ -41,7 +41,7 @@ export function withUndescribed(schema: JsonSchema, settings: JsonObject): JsonS
 
 function infer(value: JsonValue): JsonSchema {
   if (value === null) return {}
-  if (isCode(value)) return { 'x-staffix-names': [] }
+  if (isCode(value)) return { 'x-staffix-objects': [] }
   if (Array.isArray(value)) return { type: 'array', items: inferItems(value) }
   if (isObject(value)) return inferObject(value)
   if (typeof value === 'string') return parseDuration(value) ? { type: 'string', format: 'duration' } : { type: 'string' }

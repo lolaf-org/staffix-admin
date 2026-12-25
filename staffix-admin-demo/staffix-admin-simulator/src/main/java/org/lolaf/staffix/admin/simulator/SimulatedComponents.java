@@ -147,14 +147,7 @@ final class SimulatedComponents {
 
     private void requireValid(InstanceProvider<?> settings) {
         List<String> refused = Stream.concat(SettingsConstraints.violations(settings).stream(),
-                SettingsConstraints.references(settings).entrySet().stream().flatMap(reference -> {
-                    try {
-                        objects.get(reference.getValue());
-                        return Stream.empty();
-                    } catch (IllegalArgumentException notRegistered) {
-                        return Stream.of(reference.getKey() + ": " + notRegistered.getMessage());
-                    }
-                })).toList();
+                SettingsConstraints.unusableObjects(settings, objects).stream()).toList();
         if (!refused.isEmpty()) {
             throw new IllegalArgumentException("Invalid component settings: " + settings.getClass().getSimpleName() + " '"
                     + settings.getInstanceId() + "': " + String.join("; ", refused));

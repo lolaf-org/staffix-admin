@@ -23,13 +23,15 @@ import org.lolaf.staffix.api.logging.LogObfuscator;
 import org.lolaf.staffix.api.logging.LoggedMessageFilter;
 import org.lolaf.staffix.api.msg.MessageType;
 import org.lolaf.staffix.api.stores.StoredMessageFilter;
+import org.lolaf.staffix.stores.loggers.otlp.OtlpMessagesLoggerSettings;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
 /**
- * Several objects of each type, for the console to offer a choice in the settings of loggers and message stores.
+ * Several objects of each type, for the console to offer a choice in the settings of loggers and message stores. Some have no
+ * description or are for one component only, to show the difference.
  */
 @UtilityClass
 class SandboxObjects {
@@ -39,13 +41,16 @@ class SandboxObjects {
     private final String HEARTBEAT = "0";
 
     void register(FixEngineBuilder.FixEngineBuilderBuilder<?, ?> builder) {
-        builder.registerObject(ObjectRef.of("heartbeatsNotLogged", LoggedMessageFilter.class), (type, event) -> HEARTBEAT.equals(type.code()));
-        builder.registerObject(ObjectRef.of("quotesNotLogged", LoggedMessageFilter.class), (type, event) -> QUOTES.contains(type.code()));
+        builder.registerObject(ObjectRef.of("heartbeatsNotLogged", LoggedMessageFilter.class).describedAs("Leaves heartbeats out"),
+                (type, event) -> HEARTBEAT.equals(type.code()));
+        builder.registerObject(ObjectRef.of("quotesNotLogged", LoggedMessageFilter.class).describedAs("Leaves quotes out, over OTLP only")
+                .forComponents(OtlpMessagesLoggerSettings.class), (type, event) -> QUOTES.contains(type.code()));
         builder.registerObject(ObjectRef.of("adminMessagesNotLogged", LoggedMessageFilter.class), (type, event) -> type.isAdmin());
-        builder.registerObject(ObjectRef.of("quotesNotStored", StoredMessageFilter.class), (type, message) -> QUOTES.contains(type.code()));
+        builder.registerObject(ObjectRef.of("quotesNotStored", StoredMessageFilter.class).describedAs("Leaves quotes out"),
+                (type, message) -> QUOTES.contains(type.code()));
         builder.registerObject(ObjectRef.of("newsNotStored", StoredMessageFilter.class), (type, message) -> NEWS.equals(type.code()));
-        builder.registerObject(ObjectRef.of("clOrdIdMasked", LogObfuscator.class), new FieldObfuscator("11"));
-        builder.registerObject(ObjectRef.of("quoteIdMasked", LogObfuscator.class), new FieldObfuscator("117"));
+        builder.registerObject(ObjectRef.of("clOrdIdMasked", LogObfuscator.class).describedAs("Masks ClOrdID (11)"), new FieldObfuscator("11"));
+        builder.registerObject(ObjectRef.of("quoteIdMasked", LogObfuscator.class).describedAs("Masks QuoteID (117)"), new FieldObfuscator("117"));
     }
 
     @RequiredArgsConstructor

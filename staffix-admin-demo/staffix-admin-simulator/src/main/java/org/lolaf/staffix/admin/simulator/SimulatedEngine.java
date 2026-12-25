@@ -20,6 +20,7 @@ import org.lolaf.staffix.admin.http.HttpAdminApiSettings;
 import org.lolaf.staffix.api.ComponentProbeScope;
 import org.lolaf.staffix.api.FixInitiatorTarget;
 import org.lolaf.staffix.api.InstanceProvider;
+import org.lolaf.staffix.api.ObjectRef;
 import org.lolaf.staffix.api.admin.AdminApi;
 import org.lolaf.staffix.api.admin.FixAcceptorSessions;
 import org.lolaf.staffix.api.admin.FixInitiatorTargets;
@@ -56,7 +57,6 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -565,8 +565,8 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public Set<String> getObjectsNames(Class<?> type) {
-        return SimulationScenario.OBJECTS.getNames(type);
+    public List<ObjectRef<?>> getObjectRefs(Class<?> type, Class<?> settingsClass) {
+        return SimulationScenario.OBJECTS.getRefs(type, settingsClass);
     }
 
     @Override

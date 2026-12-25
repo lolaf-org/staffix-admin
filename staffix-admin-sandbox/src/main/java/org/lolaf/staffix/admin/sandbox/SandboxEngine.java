@@ -73,8 +73,12 @@ import java.util.function.Predicate;
 final class SandboxEngine {
 
     static final String METRICS = "metrics";
-    private static final ObjectRef<DataSource> MESSAGES = ObjectRef.of("messages", DataSource.class);
-    private static final ObjectRef<DataSource> SAME_MESSAGES = ObjectRef.of("messagesOtherName", DataSource.class);
+    private static final ObjectRef<DataSource> MESSAGES = ObjectRef.of("messages", DataSource.class)
+            .describedAs("Sandbox database, messages schema").forComponents(JdbcMessageStoreSettings.class);
+    private static final ObjectRef<DataSource> SAME_MESSAGES = ObjectRef.of("messagesOtherName", DataSource.class)
+            .describedAs("The same database under another name").forComponents(JdbcMessageStoreSettings.class);
+    private static final ObjectRef<DataSource> SESSIONS = ObjectRef.of("sessions", DataSource.class)
+            .describedAs("Sandbox database, sessions' settings").forComponents(JdbcSessionsSettingsStoreSettings.class);
     private static final Duration CONNECTION_RETRY = Duration.ofSeconds(1);
 
     private final String engineId;
@@ -242,6 +246,9 @@ final class SandboxEngine {
             builder.registerObject(MESSAGES, messagesDatabase);
             builder.registerObject(SAME_MESSAGES, messagesDatabase);
             components.fixMessagesStore(JdbcMessageStoreSettings.builder().dataSource(MESSAGES).build());
+        }
+        if (acceptorsSessionsDatabase != null) {
+            builder.registerObject(SESSIONS, acceptorsSessionsDatabase);
         }
         if (messagesPipeline != null) {
             components.messagesPipeline(messagesPipeline);

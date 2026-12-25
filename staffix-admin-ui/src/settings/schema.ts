@@ -16,6 +16,14 @@
 import { durationLabel, durationSeconds } from './duration'
 
 /**
+ * What a setting can be set to: an enum's value, or the name of an object of the application, which may tell what it is.
+ */
+export interface Choice {
+  name: string
+  description?: string
+}
+
+/**
  * The subset of JSON Schema an engine's schemas use, of session settings and of components, with staffix's own keywords.
  */
 export interface JsonSchema {
@@ -52,7 +60,7 @@ export interface JsonSchema {
   /**
    * The setting names an object of the application, one of these.
    */
-  'x-staffix-names'?: string[]
+  'x-staffix-objects'?: Choice[]
   /**
    * The class of the object named.
    */
@@ -127,7 +135,7 @@ export function resolve(node: JsonSchema, root: JsonSchema): JsonSchema {
 
 export function kindOf(node: JsonSchema, root: JsonSchema): FieldKind {
   if (node['x-staffix-kind']) return 'component'
-  if (node['x-staffix-names']) return 'reference'
+  if (node['x-staffix-objects']) return 'reference'
   if (node.enum) return 'enum'
   switch (node.type) {
     case 'object':
@@ -299,7 +307,7 @@ export function problemOf(node: JsonSchema, root: JsonSchema, value: JsonValue |
   if (isPlaceholder(value)) return kind === 'string' || COMPLETE_PLACEHOLDER.test(value) ? undefined : 'the placeholder is incomplete'
   if (kind === 'integer' || kind === 'number') return typeof value === 'number' ? numberProblem(node, value) : 'not a number'
   if (text === undefined) return undefined
-  if (kind === 'reference' && !node['x-staffix-names']!.includes(text)) return `the application provides no ${referencedType(node)} named '${text}'`
+  if (kind === 'reference' && !node['x-staffix-objects']!.some((object) => object.name === text)) return `no ${referencedType(node)} named '${text}' is available`
   if (node.maxLength !== undefined && text.length > node.maxLength) return `at most ${counted(node.maxLength, 'character')}`
   if (node.minLength !== undefined && text.length < node.minLength) return `at least ${counted(node.minLength, 'character')}`
   if (node.pattern && !new RegExp(node.pattern).test(text)) return 'not a valid value'

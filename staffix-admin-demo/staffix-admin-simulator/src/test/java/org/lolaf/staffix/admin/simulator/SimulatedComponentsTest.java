@@ -104,8 +104,11 @@ class SimulatedComponentsTest {
         assertThat(read("schemas/components")).extracting(type -> type.path("type").asText()).contains("FileMessageStoreSettings",
                 "MemoryMessageStoreSettings", "FileMessagesLoggerSettings", "Slf4jMessagesLoggerSettings", "OtlpMessagesLoggerSettings",
                 "Slf4jAlertsPublisherSettings", "AsyncFixSessionsPluginSettings", "ThrottlingFixSessionsPluginSettings");
-        assertThat(read("schemas/components/FileMessagesLoggerSettings").at("/properties/messageFilter/x-staffix-names"))
-                .extracting(JsonNode::asText).containsExactly("allButHeartbeatsLogged", "allMessagesLogged");
+        assertThat(read("schemas/components/FileMessagesLoggerSettings").at("/properties/messageFilter/x-staffix-objects")).hasToString(
+                "[{\"name\":\"allButHeartbeatsLogged\",\"description\":\"Leaves heartbeats out\"},{\"name\":\"allMessagesLogged\"}]");
+        assertThat(read("schemas/components/OtlpMessagesLoggerSettings").at("/properties/messageFilter/x-staffix-objects"))
+                .extracting(object -> object.path("name").asText())
+                .containsExactly("allButHeartbeatsLogged", "allMessagesLogged", "applicationMessagesLogged");
     }
 
     @Test

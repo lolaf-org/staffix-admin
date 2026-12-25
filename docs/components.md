@@ -37,8 +37,10 @@ running engine. The other kinds are set when it is built.
 - **Remove** is for a component no session names. An engine keeps at least one message store.
 - What high availability uses can be neither changed nor removed.
 - On a [high availability](high-availability.md) pair, each node has its own components: make the change on every node.
-- A setting naming an object of the engine's application, such as a data source, offers the names the application
-  registers. With none of the type it needs, it says so, and how the application can provide one. Any setting can hold a placeholder such as `${env:NAME}`, as in a session's settings.
+- A setting naming an object of the engine's application, such as a data source, offers those the application
+  registers, with [the description it gives them](https://staffix.lolaf.org/getting-started/#objects-of-your-application). One
+  registered for other components only is not offered, and the engine refuses it. With none to offer, the setting says so, and
+  how the application can provide one. Any setting can hold a placeholder such as `${env:NAME}`, as in a session's settings.
 - A stored secret stays hidden, and is kept unless another is typed. Inside a list, such as the loggers of a demux
   logger, it must be typed again at each change.
 - A component of your own can be added and edited once it

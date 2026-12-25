@@ -17,6 +17,7 @@ package org.lolaf.staffix.admin.simulator;
 
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
+import org.lolaf.staffix.api.ObjectRef;
 import org.lolaf.staffix.api.ObjectRegistry;
 import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
@@ -62,10 +63,14 @@ class SimulationScenario {
     /**
      * The objects every simulated application registers, for components' settings to name.
      */
-    static final ObjectRegistry OBJECTS = ObjectRegistry.of(Map.of(
-            "allButHeartbeatsLogged", (LoggedMessageFilter) (messageType, eventType) -> CoreMessageType.HEARTBEAT.matches(messageType),
-            "allMessagesLogged", LoggedMessageFilter.NONE,
-            "allMessagesStored", StoredMessageFilter.NONE));
+    static final ObjectRegistry OBJECTS = ObjectRegistry.ofRefs(Map.of(
+            ObjectRef.of("allButHeartbeatsLogged", LoggedMessageFilter.class).describedAs("Leaves heartbeats out"),
+            (LoggedMessageFilter) (messageType, eventType) -> CoreMessageType.HEARTBEAT.matches(messageType),
+            ObjectRef.of("applicationMessagesLogged", LoggedMessageFilter.class).describedAs("Leaves the session's own messages out")
+                    .forComponents(OtlpMessagesLoggerSettings.class),
+            (LoggedMessageFilter) (messageType, eventType) -> messageType.isAdmin(),
+            ObjectRef.of("allMessagesLogged", LoggedMessageFilter.class), LoggedMessageFilter.NONE,
+            ObjectRef.of("allMessagesStored", StoredMessageFilter.class), StoredMessageFilter.NONE));
 
     List<SimulatedEngine> engines() {
         SimulatedEngine genevaA = geneva("geneva-a");

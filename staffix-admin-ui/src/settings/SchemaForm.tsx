@@ -186,7 +186,7 @@ function ReadOnly({ when, children }: { when: boolean; children: ReactNode }) {
 function FieldItem({ path, node, root, required, value, children }: EditorProps & { children: ReactNode }) {
   const { componentDisabled } = ConfigProvider.useConfig()
   const defaultShown = value === undefined && node.default !== undefined && node.default !== ''
-  const unavailable = required && !componentDisabled && node['x-staffix-names']?.length === 0
+  const unavailable = required && !componentDisabled && node['x-staffix-objects']?.length === 0
   const problem = problemOf(node, root, value)
   return (
     <Form.Item
@@ -247,7 +247,7 @@ function TypedEditor({ path, node, root, value, required, onChange }: EditorProp
         />
       )
     case 'reference':
-      return <ReferenceEditor value={value as string | undefined} choices={node['x-staffix-names']!} type={referencedType(node)} required={required} onChange={onChange} />
+      return <ReferenceEditor value={value as string | undefined} choices={node['x-staffix-objects']!} type={referencedType(node)} required={required} onChange={onChange} />
     case 'integer':
     case 'number':
       return (
@@ -272,8 +272,8 @@ function TypedEditor({ path, node, root, value, required, onChange }: EditorProp
         <ListEditor
           value={Array.isArray(value) ? value : []}
           onChange={onChange}
-          choices={items['x-staffix-names'] ?? items.enum}
-          objectsType={items['x-staffix-names'] && referencedType(node)}
+          choices={items['x-staffix-objects'] ?? items.enum?.map((name) => ({ name }))}
+          objectsType={items['x-staffix-objects'] && referencedType(node)}
           numbers={itemKind === 'integer' || itemKind === 'number'}
         />
       )

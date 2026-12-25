@@ -13,13 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Checkbox, ConfigProvider, Flex, Input, InputNumber, Radio, Select, Space, TimePicker, Tooltip, Typography } from 'antd'
+import { Button, Checkbox, ConfigProvider, Flex, Input, InputNumber, Radio, Select, Space, TimePicker, Tooltip, Typography, type SelectProps } from 'antd'
 import { DeleteOutlined } from '@ant-design/icons'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
 import { DURATION_UNITS, durationIn, type DurationUnit, formatDuration, parseDuration } from './duration'
-import { SECRET_MASK, codeName, isCode, isPlaceholder, type JsonValue } from './schema'
+import { SECRET_MASK, codeName, isCode, isPlaceholder, type Choice, type JsonValue } from './schema'
 
 dayjs.extend(customParseFormat)
 
@@ -170,9 +170,9 @@ interface ListEditorProps {
   value: JsonValue[]
   onChange: (value: JsonValue[] | undefined) => void
   /**
-   * What to choose from; another value can still be typed, such as a placeholder.
+   * What to choose from; only a placeholder can be typed beside them.
    */
-  choices?: string[]
+  choices?: Choice[]
   /**
    * The type of the objects it names, when it does.
    */
@@ -182,15 +182,16 @@ interface ListEditorProps {
 
 export function ListEditor({ value, onChange, choices, objectsType, numbers }: ListEditorProps) {
   const { componentDisabled } = ConfigProvider.useConfig()
+  const [searched, setSearched] = useState('')
   const noneOf = !componentDisabled && !choices?.length ? objectsType : undefined
   return (
     <Select
-      mode="tags"
+      mode={choices && !searched.startsWith('$') ? 'multiple' : 'tags'}
       open={choices?.length || noneOf ? undefined : false}
       value={value.map((item) => (isCode(item) ? codeName(item) : String(item)))}
       placeholder={noneOf ? `No ${noneOf} available` : componentDisabled || choices ? 'Not set' : 'Type a value and press enter'}
       notFoundContent={noneOf && <ProvidingObjects type={noneOf} />}
-      options={choices?.map((choice) => ({ value: choice, label: choice }))}
+      {...choicesOf(choices ?? [], setSearched)}
       onChange={(next: string[]) => onChange(next.length > 0 ? next.map((item) => (numbers && item.trim() !== '' && !Number.isNaN(Number(item)) ? Number(item) : item)) : undefined)}
     />
   )
@@ -198,7 +199,7 @@ export function ListEditor({ value, onChange, choices, objectsType, numbers }: L
 
 interface ReferenceEditorProps {
   value?: string
-  choices: string[]
+  choices: Choice[]
   /**
    * The type of the object it names.
    */
@@ -213,14 +214,26 @@ export function ReferenceEditor({ value, choices, type, required, onChange }: Re
   return (
     <Select
       allowClear
-      showSearch
       value={value}
       placeholder={!available ? `No ${type} available` : required ? `Choose ${withArticle(type)}` : 'Not set'}
       notFoundContent={available ? undefined : <ProvidingObjects type={type} />}
       onChange={(next) => onChange(next ?? undefined)}
-      options={choices.map((choice) => ({ value: choice, label: choice }))}
+      {...choicesOf(choices)}
     />
   )
+}
+
+/**
+ * Shows what each choice is with its name beside it, which is what the document holds, and finds it by either.
+ */
+function choicesOf(choices: Choice[], onSearch?: (searched: string) => void): Pick<SelectProps, 'options' | 'optionRender' | 'showSearch'> {
+  return {
+    options: choices.map(({ name, description }) => ({ value: name, label: description ? `${description} (${name})` : name, description })),
+    optionRender: ({ value, label, data }) => data.description
+      ? <Flex vertical>{data.description}<Typography.Text type="secondary" style={{ fontSize: 12 }}>{value}</Typography.Text></Flex>
+      : label,
+    showSearch: { optionFilterProp: 'label', onSearch },
+  }
 }
 
 /**
@@ -229,7 +242,7 @@ export function ReferenceEditor({ value, choices, type, required, onChange }: Re
 function ProvidingObjects({ type }: { type: string }) {
   return (
     <Typography.Text type="secondary" style={{ whiteSpace: 'normal' }}>
-      The application has to provide one in its code: register {withArticle(type)} on the engine under a name, or declare a bean
+      The application has to provide one for this component in its code: register {withArticle(type)} on the engine under a name, or declare a bean
       in Spring Boot, then restart it.{' '}
       <a href="https://staffix.lolaf.org/getting-started/#objects-of-your-application" target="_blank" rel="noreferrer" onMouseDown={(event) => event.stopPropagation()}>How to</a>
     </Typography.Text>
