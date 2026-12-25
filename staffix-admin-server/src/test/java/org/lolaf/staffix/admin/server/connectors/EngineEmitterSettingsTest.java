@@ -47,6 +47,9 @@ class EngineEmitterSettingsTest {
                  "otlpEndpointUrl":"http://collector:4318","readLatencyEnabled":true,"writeLatencyEnabled":false,
                  "decodingLatencyEnabled":true,"encodingLatencyEnabled":false,"rttLatencyEnabled":false,"clockOffsetEnabled":false},
                "pluginTypes":["AsyncFixSessionsPlugin","FixSessionsMonitoringManager"]},
+              {"type":"OtlpMicrometerMonitoringManagerSettings","instanceId":"placeholders","baseTimeUnit":"${env:UNIT}","step":"${env:STEP}",
+               "otlpEndpointUrl":"${env:COLLECTOR}","pluginTypes":["FixSessionsMonitoringManager"],
+               "resolvedTelemetry":{"otlpEndpointUrl":"http://collector:4318","baseTimeUnit":"MICROSECONDS","step":"PT5S"}},
               {"type":"CustomMonitoringSettings","instanceId":"custom","pluginTypes":["FixSessionsMonitoringManager"]}]}
             """;
 
@@ -80,6 +83,12 @@ class EngineEmitterSettingsTest {
         assertThat(monitor.timerBaseUnit()).isEqualTo(TimeUnit.MICROSECONDS);
         assertThat(monitor.otlpEndpoint()).isEqualTo("http://collector:4318");
         assertThat(monitor.exportStep()).isEqualTo(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void readsWhatPlaceholdersResolveTo() {
+        assertThat(settings.monitor("alpha", "placeholders")).contains(new EngineEmitterSettings.Monitor(
+                List.of("OtlpMicrometerMonitoringManagerSettings"), "http://collector:4318", TimeUnit.MICROSECONDS, Duration.ofSeconds(5)));
     }
 
     @Test

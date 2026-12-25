@@ -16,7 +16,7 @@
 import { LockOutlined } from '@ant-design/icons'
 import { Descriptions, Flex, Tag, Tooltip, Typography } from 'antd'
 import { durationLabel } from '../settings/duration'
-import type { JsonObject, JsonValue } from '../settings/schema'
+import { isPlaceholder, type JsonObject, type JsonValue } from '../settings/schema'
 import { isObject } from './kinds'
 
 /**
@@ -95,6 +95,7 @@ function Value({ value }: { value: JsonValue }) {
 
 function Text({ value }: { value: string }) {
   if (value === '') return <Typography.Text type="secondary">empty</Typography.Text>
+  if (isPlaceholder(value)) return <Typography.Text code style={{ overflowWrap: 'anywhere' }}>{value}</Typography.Text>
   if (DURATION.test(value)) return <Tooltip title={value}><span>{durationLabel(value)}</span></Tooltip>
   return <span style={{ overflowWrap: 'anywhere' }}>{value}</span>
 }

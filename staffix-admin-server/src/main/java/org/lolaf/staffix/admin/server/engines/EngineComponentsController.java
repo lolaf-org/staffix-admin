@@ -21,19 +21,28 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @RestController
 @RequestMapping("/api/engines/{engineId}/components")
 @RequiredArgsConstructor
 public class EngineComponentsController {
 
+    /**
+     * What the telemetry placeholders resolve to, which only this server needs.
+     */
+    private static final String RESOLVED_TELEMETRY = "resolvedTelemetry";
+
     private final EngineGateway gateway;
 
     /**
-     * As the engine describes them: their settings are those of its staffix version.
+     * As the engine describes them: their settings are those of its staffix version. What a placeholder resolves to is
+     * left out.
      */
     @GetMapping
     public JsonNode getComponents(@PathVariable String engineId) {
-        return gateway.getComponents(engineId);
+        JsonNode components = gateway.getComponents(engineId).deepCopy();
+        components.findParents(RESOLVED_TELEMETRY).forEach(settings -> ((ObjectNode) settings).remove(RESOLVED_TELEMETRY));
+        return components;
     }
 }

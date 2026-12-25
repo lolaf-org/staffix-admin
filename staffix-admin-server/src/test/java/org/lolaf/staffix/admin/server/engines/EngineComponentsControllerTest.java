@@ -23,7 +23,11 @@ import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,6 +48,18 @@ class EngineComponentsControllerTest {
                 .andExpect(jsonPath("$.messagesLoggers[0].type").isNotEmpty())
                 .andExpect(jsonPath("$.messagesLoggers[0].instanceId").isNotEmpty())
                 .andExpect(jsonPath("$.sessionsPlugins").isNotEmpty());
+    }
+
+    @Test
+    void whatATelemetryPlaceholderResolvesToStaysOnTheServer() {
+        EngineGateway gateway = mock(EngineGateway.class);
+        when(gateway.getComponents("alpha")).thenReturn(JsonMapper.shared().readTree("""
+                {"messagesLoggers":[{"type":"Async","wrapped":{"otlpEndpointUrl":"${env:COLLECTOR}",
+                 "resolvedTelemetry":{"otlpEndpointUrl":"http://collector:4318"}}}]}
+                """));
+
+        assertThat(new EngineComponentsController(gateway).getComponents("alpha")).hasToString(
+                "{\"messagesLoggers\":[{\"type\":\"Async\",\"wrapped\":{\"otlpEndpointUrl\":\"${env:COLLECTOR}\"}}]}");
     }
 
     @Test

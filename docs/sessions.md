@@ -74,8 +74,9 @@ session's id always restarts it.
   [off it](https://staffix.lolaf.org/stores-and-loggers/#taking-io-off-the-session-thread).
 - Application settings the session's application declares are listed with their descriptions. A secret one is typed
   blind, and left empty keeps its value. Certificates stay as the engine's files configure them.
-- A field a session file sets through a `${...}` placeholder keeps it when its value is not changed; changing it is
-  refused, as its source owns it.
+- A setting read from elsewhere through a `${...}` placeholder shows the placeholder, not the value it resolves to. It
+  can be replaced by another placeholder; the engine refuses a plain value, as the value belongs to the placeholder's
+  source. A secret whose placeholder has a default stays hidden, as the default may be the secret.
 - A store backed by files keeps the change. One held in memory loses it when the engine restarts, as the tab says.
 - Every change is audited by the names of the fields it changed, never their values.
 

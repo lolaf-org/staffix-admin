@@ -13,10 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { useState } from 'react'
 import { Divider, Form, Input, Typography } from 'antd'
 import type { ApplicationSetting } from '../api/queries'
 import { MapEditor } from './SchemaForm'
-import { SECRET_MASK, type JsonObject, type JsonValue } from './schema'
+import { isPlaceholder, SECRET_MASK, type JsonObject, type JsonValue } from './schema'
 
 interface Props {
   value: JsonValue | undefined
@@ -33,7 +34,7 @@ interface Props {
 
 /**
  * The settings the session's application declares, each described, a secret one typed blind and kept when left
- * empty; then any other setting the session carries.
+ * empty, unless it is a placeholder, which tells nothing of it; then any other setting the session carries.
  */
 export function ApplicationSettingsEditor({ value, onChange, declared, stored }: Props) {
   const values: JsonObject = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
@@ -54,12 +55,7 @@ export function ApplicationSettingsEditor({ value, onChange, declared, stored }:
         return (
           <Form.Item key={setting.id} label={<code>{setting.id}</code>} tooltip={setting.description ?? undefined}>
             {setting.secret ? (
-              <Input.Password
-                autoComplete="new-password"
-                value={current === SECRET_MASK ? '' : ((current as string | undefined) ?? '')}
-                placeholder={current === SECRET_MASK ? 'Stored; type to replace it' : 'Not set'}
-                onChange={(event) => set(setting.id, event.target.value, true)}
-              />
+              <SecretInput value={current as string | undefined} onChange={(text) => set(setting.id, text, true)} />
             ) : (
               <Input allowClear value={(current as string | undefined) ?? ''} placeholder="Not set" onChange={(event) => set(setting.id, event.target.value, false)} />
             )}
@@ -75,5 +71,18 @@ export function ApplicationSettingsEditor({ value, onChange, declared, stored }:
         onChange={(next) => update({ ...Object.fromEntries(Object.entries(values).filter(([id]) => declaredIds.includes(id))), ...(next ?? {}) })}
       />
     </>
+  )
+}
+
+function SecretInput({ value, onChange }: { value: string | undefined; onChange: (text: string) => void }) {
+  const [revealed, setRevealed] = useState(false)
+  return (
+    <Input.Password
+      autoComplete="new-password"
+      value={value === SECRET_MASK ? '' : (value ?? '')}
+      placeholder={value === SECRET_MASK ? 'Stored; type to replace it' : 'Not set'}
+      visibilityToggle={{ visible: revealed || isPlaceholder(value), onVisibleChange: setRevealed }}
+      onChange={(event) => onChange(event.target.value)}
+    />
   )
 }

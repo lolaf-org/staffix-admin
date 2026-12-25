@@ -17,7 +17,7 @@ import { Button, Flex, Select, Typography } from 'antd'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import type { SessionComponents } from '../api/queries'
 import type { FieldOverride } from '../settings/SchemaForm'
-import type { JsonObject, JsonValue } from '../settings/schema'
+import { isPlaceholder, type JsonObject, type JsonValue } from '../settings/schema'
 
 /**
  * staffix's own: what an unset instance id means.
@@ -50,7 +50,8 @@ export function sessionComponentOverrides(components: SessionComponents | undefi
       <ComponentSelect {...props} choices={components.applicationFactories.map((f) => f.instanceId)} what="application factory" />
     ),
     [COMPONENT_FIELDS.application]: (props) => (
-      <ComponentSelect {...props} choices={factory?.applicationIds ?? []} what={`application of factory ${factoryId}`} />
+      <ComponentSelect {...props} choices={factory?.applicationIds ?? []} what={`application of factory ${factoryId}`}
+                       anyWhenNone={isPlaceholder(factoryId)} />
     ),
     [COMPONENT_FIELDS.messagesStore]: (props) => <ComponentSelect {...props} choices={components.messagesStores} what="message store" />,
     [COMPONENT_FIELDS.messagesLogger]: (props) => (
@@ -69,7 +70,7 @@ interface ComponentSelectProps {
   choices: string[]
   what: string
   /**
-   * The engine has none of these and accepts any id, as it does for messages loggers.
+   * With none of these to choose from, any id is accepted, as the engine does for messages loggers.
    */
   anyWhenNone?: boolean
 }
@@ -77,7 +78,7 @@ interface ComponentSelectProps {
 function ComponentSelect({ value, onChange, choices, what, anyWhenNone }: ComponentSelectProps) {
   const id = typeof value === 'string' ? value : undefined
   const effective = id ?? DEFAULT_ID
-  const missing = !choices.includes(effective) && !(anyWhenNone && choices.length === 0)
+  const missing = !isPlaceholder(effective) && !choices.includes(effective) && !(anyWhenNone && choices.length === 0)
   return (
     <Flex vertical gap={4}>
       <Select
@@ -89,7 +90,7 @@ function ComponentSelect({ value, onChange, choices, what, anyWhenNone }: Compon
         onChange={(next) => onChange(next ?? undefined)}
         options={[...choices, ...(id !== undefined && !choices.includes(id) ? [id] : [])].map((choice) => ({
           value: choice,
-          label: choices.includes(choice) ? choice : `${choice} (not set up in this engine)`,
+          label: choices.includes(choice) || isPlaceholder(choice) ? choice : `${choice} (not set up in this engine)`,
         }))}
       />
       {missing && (
@@ -117,6 +118,7 @@ function PluginsEditor({ value, onChange, plugins }: PluginsEditorProps) {
       {Object.entries(selected).map(([type, instanceId]) => {
         const serving = plugins.filter((plugin) => plugin.pluginTypes.includes(type)).map((plugin) => plugin.instanceId)
         const known = typeof instanceId === 'string' && serving.includes(instanceId)
+        const missing = !known && !isPlaceholder(instanceId)
         return (
           <Flex key={type} gap={8} align="center">
             <Typography.Text style={{ flex: '1 1 0', minWidth: 0 }} ellipsis={{ tooltip: type }}>
@@ -125,11 +127,11 @@ function PluginsEditor({ value, onChange, plugins }: PluginsEditorProps) {
             <Select
               style={{ flex: '1 1 0', minWidth: 0 }}
               value={instanceId as string}
-              status={known ? undefined : 'warning'}
+              status={missing ? 'warning' : undefined}
               onChange={(next) => update({ ...selected, [type]: next })}
               options={[...serving, ...(known ? [] : [instanceId as string])].map((id) => ({
                 value: id,
-                label: serving.includes(id) ? id : `${id} (not set up in this engine)`,
+                label: serving.includes(id) || isPlaceholder(id) ? id : `${id} (not set up in this engine)`,
               }))}
               aria-label={`Instance of ${simpleName(type)}`}
             />

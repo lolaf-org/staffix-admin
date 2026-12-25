@@ -15,11 +15,11 @@
  */
 import { Button, Card, Col, Collapse, Flex, Form, Input, InputNumber, Radio, Row, Select, Space, Switch, Tag, TimePicker, Tooltip } from 'antd'
 import { DeleteOutlined, PlusOutlined, QuestionCircleOutlined } from '@ant-design/icons'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
 import { DURATION_UNITS, type DurationUnit, formatDuration, parseDuration } from './duration'
-import { editableProperties, getAt, humanize, kindOf, resolve, setAt, type JsonObject, type JsonSchema, type JsonValue } from './schema'
+import { editableProperties, getAt, humanize, isPlaceholder, kindOf, resolve, setAt, type FieldKind, type JsonObject, type JsonSchema, type JsonValue } from './schema'
 
 dayjs.extend(customParseFormat)
 
@@ -142,7 +142,26 @@ interface EditorProps {
   onChange: (value: JsonValue | undefined) => void
 }
 
-function FieldEditor({ path, node, root, value, onChange }: EditorProps) {
+const HOLDING_PLACEHOLDERS_AS_TEXT: FieldKind[] = ['string', 'stringList', 'map', 'object', 'objectList']
+
+/**
+ * A placeholder is edited as text whatever the setting's type, and the field stays a text one while it is typed in.
+ */
+function FieldEditor(props: EditorProps) {
+  const [typing, setTyping] = useState(false)
+  if (HOLDING_PLACEHOLDERS_AS_TEXT.includes(kindOf(props.node)) || (!typing && !isPlaceholder(props.value))) return <TypedEditor {...props} />
+  return (
+    <Input
+      allowClear
+      value={String(props.value ?? '')}
+      onFocus={() => setTyping(true)}
+      onBlur={() => setTyping(false)}
+      onChange={(event) => props.onChange(event.target.value === '' ? undefined : event.target.value)}
+    />
+  )
+}
+
+function TypedEditor({ path, node, root, value, onChange }: EditorProps) {
   const placeholder = node.default !== undefined ? display(node.default) : undefined
   const kind = kindOf(node)
   switch (kind) {
@@ -199,7 +218,7 @@ function FieldEditor({ path, node, root, value, onChange }: EditorProps) {
           allowClear
           value={value as string | undefined}
           placeholder={placeholder}
-          status={typeof value === 'string' && node.pattern && !new RegExp(node.pattern).test(value) ? 'error' : undefined}
+          status={typeof value === 'string' && !isPlaceholder(value) && node.pattern && !new RegExp(node.pattern).test(value) ? 'error' : undefined}
           onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value)}
         />
       )

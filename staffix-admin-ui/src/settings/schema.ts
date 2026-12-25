@@ -37,6 +37,14 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | { [key:
 export type JsonObject = { [key: string]: JsonValue }
 
 /**
+ * Whether the engine reads the value from elsewhere, such as an environment variable: any setting may hold a `${...}`,
+ * whatever its type, though the schema does not say so.
+ */
+export function isPlaceholder(value: JsonValue | undefined): value is string {
+  return typeof value === 'string' && value.includes('${')
+}
+
+/**
  * Equal whatever the order of their keys, which an edited document need not keep.
  */
 export function sameJson(a: JsonValue | undefined, b: JsonValue | undefined): boolean {
@@ -170,7 +178,7 @@ export function problems(root: JsonSchema, value: JsonObject): string[] {
       })
     } else if (kindOf(schema) === 'objectList' && Array.isArray(current)) {
       current.forEach((item, i) => walk(schema.items!, item, `${path}[${i}]`))
-    } else if (typeof current === 'string' && schema.pattern && !new RegExp(schema.pattern).test(current)) {
+    } else if (typeof current === 'string' && !isPlaceholder(current) && schema.pattern && !new RegExp(schema.pattern).test(current)) {
       found.push(`${path}: not a valid value`)
     }
   }

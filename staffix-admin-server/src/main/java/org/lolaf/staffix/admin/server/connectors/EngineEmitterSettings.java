@@ -84,9 +84,16 @@ public class EngineEmitterSettings {
         return chain.stream().map(settings -> settings.path("type").asString("?")).toList();
     }
 
+    /**
+     * The engine shows a placeholder as the setting, and beside it what it resolves to.
+     */
+    private static @Nullable String resolved(JsonNode settings, String name) {
+        return settings.path("resolvedTelemetry").path(name).asString(settings.path(name).asString(null));
+    }
+
     private static @Nullable String otlpEndpointOf(List<JsonNode> chain) {
         return chain.stream()
-                .map(settings -> settings.path("otlpEndpointUrl").asString(null))
+                .map(settings -> resolved(settings, "otlpEndpointUrl"))
                 .filter(url -> url != null && !url.isBlank())
                 .findFirst()
                 .orElse(null);
@@ -116,14 +123,14 @@ public class EngineEmitterSettings {
 
         static Monitor of(JsonNode settings) {
             List<JsonNode> chain = chain(settings);
-            String unit = chain.stream().map(node -> node.path("baseTimeUnit").asString(null)).filter(Objects::nonNull).findFirst().orElse(null);
+            String unit = chain.stream().map(node -> resolved(node, "baseTimeUnit")).filter(Objects::nonNull).findFirst().orElse(null);
             return new Monitor(typesOf(chain), otlpEndpointOf(chain), unit == null ? null : TimeUnit.valueOf(unit), exportStepOf(chain));
         }
 
         private static @Nullable Duration exportStepOf(List<JsonNode> chain) {
             String step = chain.stream()
                     .filter(node -> OTLP_MONITOR.equals(node.path("type").asString(null)))
-                    .map(node -> node.path("step").asString(null))
+                    .map(node -> resolved(node, "step"))
                     .filter(Objects::nonNull)
                     .findFirst()
                     .orElse(null);
