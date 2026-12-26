@@ -23,6 +23,7 @@ import org.lolaf.staffix.api.FixAcceptorBuilder;
 import org.lolaf.staffix.api.FixEngine;
 import org.lolaf.staffix.api.FixEngineBuilder;
 import org.lolaf.staffix.api.ObjectRef;
+import org.lolaf.staffix.api.ObjectRegistry;
 import org.lolaf.staffix.api.FixInitiatorBuilder;
 import org.lolaf.staffix.api.FixInitiatorTarget;
 import org.lolaf.staffix.api.alerting.FixAlertsPublisherSettings;
@@ -268,7 +269,7 @@ final class SandboxEngine {
             if (acceptorsSessionsDatabase != null) {
                 builder.fixSessionsSettingsStore(seeded(JdbcSessionsSettingsStoreSettings.builder()
                         .instanceId(instanceId)
-                        .dataSource(acceptorsSessionsDatabase)
+                        .dataSource(SESSIONS)
                         .build(), inDatabase));
                 stores.add(instanceId);
             }
@@ -312,7 +313,7 @@ final class SandboxEngine {
      */
     private FixSessionsSettingsStoreSettings seeded(FixSessionsSettingsStoreSettings storeSettings,
                                                     List<FixSessionSettings> sessions) {
-        FixSessionsSettingsStore store = storeSettings.instance();
+        FixSessionsSettingsStore store = storeSettings.instance(ObjectRegistry.ofRefs(Map.of(SESSIONS, acceptorsSessionsDatabase)));
         store.bind(engineId);
         store.start();
         try {
