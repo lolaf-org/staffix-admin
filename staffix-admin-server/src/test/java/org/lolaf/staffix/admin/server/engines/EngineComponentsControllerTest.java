@@ -162,13 +162,45 @@ class EngineComponentsControllerTest {
 
     @Test
     @WithMockUser(roles = "WRITER")
+    void aReplacementOfAComponentThatCannotBeReadIsAuditedToo() throws Exception {
+        doThrow(GatewayException.notFound("no such store")).when(gateway).getComponent(STORE_REF);
+
+        replace("restart", "true").andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").value("no such store"));
+
+        verify(gateway, never()).replaceComponent(any(), any(), anyBoolean(), anyBoolean());
+        verifyAudited("replace messages-store 'orders' and restart its sessions", AuditOutcome.FAILED);
+    }
+
+    @Test
+    @WithMockUser(roles = "WRITER")
+    void anAddedWrapperIsAuditedUnderTheIdOfTheComponentItHolds() throws Exception {
+        doNothing().when(gateway).addComponent(any(), any(), any());
+
+        add("""
+                {"type":"Async","delegateSettings":{"type":"Throttling","delegateSettings":{"type":"Micrometer","instanceId":"metrics"}}}""");
+        add("""
+                {"type":"Async","delegateSettings":{"type":"Micrometer"}}""");
+        add("""
+                {"type":"Demux","demuxedLoggers":[{"type":"Slf4j","instanceId":"console"}]}""");
+
+        verifyAudited("add Async 'metrics' to components store files", AuditOutcome.OK);
+        verifyAudited("add Async 'default' to components store files", AuditOutcome.OK);
+        verifyAudited("add Demux 'default' to components store files", AuditOutcome.OK);
+    }
+
+    private void add(String document) throws Exception {
+        mockMvc.perform(post(ENGINE + "/components-stores/files/components").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(document))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @WithMockUser(roles = "WRITER")
     void componentsAreAddedAndRemovedAndAudited() throws Exception {
         ComponentRef plugin = ComponentRef.of("london-prod", "session-plugin", "metrics", "AsyncFixSessionsPluginSettings");
         doNothing().when(gateway).addComponent(any(), any(), any());
         doNothing().when(gateway).removeComponent(any());
 
-        mockMvc.perform(post(ENGINE + "/components-stores/files/components").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content(CHANGED.toString())).andExpect(status().isCreated());
+        add(CHANGED.toString());
         mockMvc.perform(delete(ENGINE + "/components/session-plugin/metrics").param("type", "AsyncFixSessionsPluginSettings").with(csrf()))
                 .andExpect(status().isNoContent());
 

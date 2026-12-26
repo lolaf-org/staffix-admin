@@ -13,21 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Alert, Flex, Form, Modal, Select, Skeleton, Tag } from 'antd'
+import { Alert, Flex, Form, Modal, Select, Skeleton } from 'antd'
 import { useState } from 'react'
 import { useAddComponent, useComponentSchemas, useComponentTypes } from '../api/queries'
 import { ChangeProblems } from '../settings/ChangeProblems'
-import { problems, withConstants, type JsonObject } from '../settings/schema'
 import { SchemaForm } from '../settings/SchemaForm'
+import { preferredStore, StoreSelect, type Store } from '../settings/StoreSelect'
+import { useSettingsDraft } from '../settings/useSettingsDraft'
 import { ComponentGuides } from './ComponentGuides'
 import { NodesHint } from './NodesHint'
-import { typeName, type ChangeableKind, type ComponentsStore } from './kinds'
+import { typeName, type ChangeableKind } from './kinds'
+import { SchemaError } from './SchemaError'
 
 interface Props {
   engineId: string
   kind: ChangeableKind
   title: string
-  stores: ComponentsStore[]
+  stores: Store[]
   onClose: () => void
 }
 
@@ -37,24 +39,21 @@ interface Props {
 export function AddComponentModal({ engineId, kind, title, stores, onClose }: Props) {
   const types = useComponentTypes(engineId)
   const add = useAddComponent(engineId)
-  const [store, setStore] = useState((stores.find((each) => each.persistent) ?? stores[0])?.instanceId)
-  const [document, setDocument] = useState<JsonObject>({})
-  const [invalid, setInvalid] = useState<string[]>([])
-  const schemaOf = useComponentSchemas(engineId, document)
+  const [store, setStore] = useState(preferredStore(stores))
+  const { current: document, invalid, setDraft, discard, check } = useSettingsDraft({})
+  const { schemaOf, error: schemaError } = useComponentSchemas(engineId, document)
   const type = document.type as string | undefined
   const schema = type === undefined ? undefined : schemaOf(type)
 
   const save = () => {
-    const complete = withConstants(schema!, document)
-    const found = problems(schema!, complete, schemaOf)
-    setInvalid(found)
-    if (found.length === 0) add.mutate({ store: store!, document: complete }, { onSuccess: onClose })
+    const complete = check(schema!, schemaOf)
+    if (complete) add.mutate({ store: store!, document: complete }, { onSuccess: onClose })
   }
 
   return (
     <Modal title={`${title}: add to ${engineId}`} open onCancel={onClose} onOk={save} okText="Add" width={900}
            okButtonProps={{ loading: add.isPending, disabled: !store || !schema }}>
-      {types.isPending ? <Skeleton active /> : types.isError ? <Alert type="error" title={types.error.message} /> : (
+      {!types.data ? (types.error ? <Alert type="error" title={types.error.message} /> : <Skeleton active />) : (
         <Flex vertical gap={12}>
           <Form layout="vertical" component="div">
             <Form.Item label="Type" required extra="Those in the engine's jars; one that does not describe its settings cannot be added here.">
@@ -63,31 +62,23 @@ export function AddComponentModal({ engineId, kind, title, stores, onClose }: Pr
                 placeholder="Choose a type"
                 value={type}
                 onChange={(next: string) => {
-                  setDocument({ type: next })
-                  setInvalid([])
+                  discard()
+                  setDraft({ type: next })
                   add.reset()
                 }}
                 options={types.data.filter((each) => each.kind === kind).map((each) => ({ value: each.type, label: typeName(each.type), disabled: !each.described }))}
               />
             </Form.Item>
-            <Form.Item label="Components store" required>
-              <Select
-                value={store}
-                onChange={setStore}
-                options={stores.map((each) => ({
-                  value: each.instanceId,
-                  label: <>{each.instanceId} {!each.persistent && <Tag>kept in memory, lost on restart</Tag>}</>,
-                }))}
-              />
-            </Form.Item>
+            <StoreSelect label="Components store" stores={stores} value={store} onChange={setStore} />
           </Form>
           <NodesHint engineId={engineId} />
           <ChangeProblems invalid={invalid} error={add.error} />
-          {type !== undefined && schema === undefined && <Skeleton active />}
+          {schemaError && <SchemaError error={schemaError} />}
+          {type !== undefined && schema === undefined && !schemaError && <Skeleton active />}
           {schema && (
             <>
               <ComponentGuides engineId={engineId} settings={document} />
-              <SchemaForm key={type} schema={schema} value={document} onChange={setDocument} schemaOf={schemaOf} />
+              <SchemaForm key={type} schema={schema} value={document} onChange={setDraft} schemaOf={schemaOf} />
             </>
           )}
         </Flex>

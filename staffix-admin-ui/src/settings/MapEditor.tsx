@@ -17,7 +17,9 @@ import { Button, Card, ConfigProvider, Flex, Input, Select, Typography } from 'a
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { useState, type ReactNode } from 'react'
 import { SecretEditor } from './editors'
-import { sameJson, SECRET_MASK, type JsonObject, type JsonValue } from './schema'
+import { sameJson, type JsonObject, type JsonValue } from './json'
+import { nameOf, takenKey } from './problems'
+import { SECRET_MASK } from './schema'
 
 interface MapRow {
   id: number
@@ -32,6 +34,10 @@ interface Props {
    * The only names it can have; any without.
    */
   names?: string[]
+  /**
+   * Names its entries cannot have, as settings shown elsewhere have them.
+   */
+  taken?: string[]
   /**
    * The value of a new entry.
    */
@@ -49,34 +55,39 @@ interface Props {
 let lastRowId = 0
 
 function rowsOf(value: JsonObject | undefined): MapRow[] {
-  return Object.entries(value ?? {}).map(([name, entry]) => ({ id: ++lastRowId, name, value: entry }))
+  return Object.entries(value ?? {}).map(([key, entry]) => ({ id: ++lastRowId, name: nameOf(key), value: entry }))
 }
 
-function toObject(rows: MapRow[]): JsonObject {
-  return Object.fromEntries(rows.map((row) => [row.name, row.value]))
+function toObject(rows: MapRow[], taken: string[]): JsonObject {
+  const names = new Set(taken)
+  return Object.fromEntries(rows.map(({ name, value }) => {
+    const key = names.has(name) ? takenKey(name) : name
+    names.add(name)
+    return [key, value]
+  }))
 }
 
 /**
- * Keeps its rows apart from the object they make, where one whose name is typed as far as another's would vanish.
+ * Keeps its rows apart from the object they make, which cannot hold two of one name while they are typed.
  */
-export function MapEditor({ value, onChange, names, initial = '', structured, editor }: Props) {
+export function MapEditor({ value, onChange, names, taken = [], initial = '', structured, editor }: Props) {
   const [rows, setRows] = useState(() => rowsOf(value))
   const { componentDisabled } = ConfigProvider.useConfig()
-  if (!sameJson(toObject(rows), value ?? {})) setRows(rowsOf(value))
+  if (!sameJson(toObject(rows, taken), value ?? {})) setRows(rowsOf(value))
 
   const update = (next: MapRow[]) => {
     setRows(next)
-    onChange(next.length > 0 ? toObject(next) : undefined)
+    onChange(next.length > 0 ? toObject(next, taken) : undefined)
   }
   const change = (id: number, changed: Partial<MapRow>) => update(rows.map((row) => (row.id === id ? { ...row, ...changed } : row)))
-  const duplicated = (row: MapRow) => rows.some((other) => other.id !== row.id && other.name === row.name)
+  const isTaken = (row: MapRow) => taken.includes(row.name) || rows.some((other) => other.id !== row.id && other.name === row.name)
 
   return (
     <Flex vertical gap={8}>
       {rows.map((row) => {
         const name = (
           <NameEditor name={row.name} names={names?.filter((each) => each === row.name || !rows.some((other) => other.name === each))}
-                      stored={row.value === SECRET_MASK} invalid={row.name === '' || duplicated(row)} onChange={(next) => change(row.id, { name: next })} />
+                      stored={row.value === SECRET_MASK} invalid={row.name === '' || isTaken(row)} onChange={(next) => change(row.id, { name: next })} />
         )
         const remove = !componentDisabled && <Button icon={<DeleteOutlined />} aria-label="Remove" onClick={() => update(rows.filter((other) => other.id !== row.id))} />
         const edit = (next: JsonValue | undefined) => change(row.id, { value: next ?? initial })

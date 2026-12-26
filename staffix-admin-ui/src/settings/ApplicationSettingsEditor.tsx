@@ -17,7 +17,7 @@ import { Divider, Form, Input, Typography } from 'antd'
 import type { ApplicationSetting } from '../api/queries'
 import { SecretEditor } from './editors'
 import { MapEditor } from './MapEditor'
-import { isObject, type JsonObject, type JsonValue } from './schema'
+import { isObject, type JsonObject, type JsonValue } from './json'
 
 interface Props {
   value: JsonValue | undefined
@@ -63,6 +63,7 @@ export function ApplicationSettingsEditor({ value, onChange, declared }: Props) 
       )}
       <MapEditor
         value={Object.keys(others).length > 0 ? others : undefined}
+        taken={declaredIds}
         onChange={(next) => update({ ...Object.fromEntries(Object.entries(values).filter(([id]) => declaredIds.includes(id))), ...(next ?? {}) })}
       />
     </>

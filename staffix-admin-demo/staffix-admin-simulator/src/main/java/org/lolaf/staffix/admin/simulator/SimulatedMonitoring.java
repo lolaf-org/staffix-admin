@@ -27,6 +27,7 @@ import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 import org.lolaf.staffix.monitoring.micrometer.MicrometerMonitoringManager;
 import org.lolaf.staffix.monitoring.micrometer.MicrometerMonitoringManagerSettings;
 import org.lolaf.staffix.plugins.async.AsyncFixSessionsPluginSettings;
+import org.lolaf.staffix.plugins.throttling.ThrottlingFixSessionsPluginSettings;
 
 import java.util.HashMap;
 import java.util.List;
@@ -64,8 +65,7 @@ final class SimulatedMonitoring {
         managers.clear();
         contexts.clear();
         plugins.forEach(plugin -> {
-            FixSessionsPluginSettings<?> settings = plugin instanceof AsyncFixSessionsPluginSettings async ? async.getDelegateSettings() : plugin;
-            if (settings instanceof MicrometerMonitoringManagerSettings micrometer) {
+            if (unwrapped(plugin) instanceof MicrometerMonitoringManagerSettings micrometer) {
                 MicrometerMonitoringManager manager = new MicrometerMonitoringManager(micrometer.toBuilder()
                         .meterRegistry(METERS)
                         .build(), ObjectRegistry.of(Map.of(METERS.getName(), new SimpleMeterRegistry())));
@@ -73,6 +73,14 @@ final class SimulatedMonitoring {
                 managers.put(plugin.getInstanceId(), manager);
             }
         });
+    }
+
+    private static FixSessionsPluginSettings<?> unwrapped(FixSessionsPluginSettings<?> plugin) {
+        return switch (plugin) {
+            case AsyncFixSessionsPluginSettings async -> unwrapped(async.getDelegateSettings());
+            case ThrottlingFixSessionsPluginSettings throttling -> unwrapped(throttling.getDelegateSettings());
+            default -> plugin;
+        };
     }
 
     /**

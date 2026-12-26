@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Alert, Flex, Form, Modal, Select, Skeleton, Tag } from 'antd'
+import { Alert, Flex, Form, Modal, Select, Skeleton } from 'antd'
 import { useEffect, useState } from 'react'
 import type { Schemas } from '../api/client'
 import {
@@ -30,7 +30,10 @@ import { pairOf, REPLICATED_CHANGE_HINT } from '../ha/pairs'
 import { ApplicationSettingsEditor } from '../settings/ApplicationSettingsEditor'
 import { ChangeProblems } from '../settings/ChangeProblems'
 import { SchemaForm } from '../settings/SchemaForm'
-import { problems, SECRET_MASK, withConstants, type JsonObject, type JsonSchema } from '../settings/schema'
+import type { JsonObject } from '../settings/json'
+import { SECRET_MASK, type JsonSchema } from '../settings/schema'
+import { preferredStore, StoreSelect } from '../settings/StoreSelect'
+import { useSettingsDraft } from '../settings/useSettingsDraft'
 import { sessionComponentOverrides } from './sessionComponentFields'
 
 const NEW_ACCEPTOR: JsonObject = { fixSessionType: 'ACCEPTOR', fixSessionId: {} }
@@ -57,18 +60,16 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
   const [source, setSource] = useState<SessionRef>()
   const declared = useApplicationSettings(source)
   const components = useSessionComponents(engineId)
-  const [draft, setDraft] = useState<JsonObject>(NEW_ACCEPTOR)
+  const { current, invalid, setDraft, discard, check } = useSettingsDraft(NEW_ACCEPTOR)
   const [secretsDropped, setSecretsDropped] = useState(false)
-  const [invalid, setInvalid] = useState<string[]>([])
 
   useEffect(() => {
     if (open) {
-      setDraft(NEW_ACCEPTOR)
+      discard()
       setSource(undefined)
       setSecretsDropped(false)
-      setInvalid([])
       add.reset()
-      setStore(stores.data?.find((s) => s.persistent)?.instanceId ?? stores.data?.[0]?.instanceId)
+      setStore(preferredStore(stores.data ?? []))
     }
   }, [open, stores.data])
 
@@ -87,10 +88,8 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
   }
 
   const save = () => {
-    const settings = withConstants(schema.data as JsonSchema, draft)
-    const found = problems(schema.data as JsonSchema, settings)
-    setInvalid(found)
-    if (found.length === 0 && store) {
+    const settings = check(schema.data as JsonSchema)
+    if (settings && store) {
       add.mutate({ store, settings }, { onSuccess: onClose })
     }
   }
@@ -110,23 +109,14 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
       width={900}
       destroyOnHidden
     >
-      {schema.isPending || stores.isPending ? (
-        <Skeleton active />
-      ) : schema.isError ? (
+      {schema.error && !schema.data ? (
         <Alert type="error" title={schema.error.message} />
+      ) : !schema.data || stores.isPending ? (
+        <Skeleton active />
       ) : (
         <>
           <Form layout="vertical" component="div">
-            <Form.Item label="Session settings store" required>
-              <Select
-                value={store}
-                onChange={setStore}
-                options={stores.data?.map((s) => ({
-                  value: s.instanceId,
-                  label: <>{s.instanceId} {!s.persistent && <Tag>kept in memory, lost on restart</Tag>}</>,
-                }))}
-              />
-            </Form.Item>
+            <StoreSelect label="Session settings store" stores={stores.data ?? []} value={store} onChange={setStore} />
             <Form.Item label="Start from" extra="Copies an acceptor session's settings; change at least its name.">
               <Select
                 allowClear
@@ -144,12 +134,12 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
           </Flex>
           <SchemaForm
             schema={schema.data as JsonSchema}
-            value={draft}
+            value={current}
             onChange={setDraft}
             firstSection="fixSessionId"
             readOnly={['fixSessionType']}
             overrides={{
-              ...sessionComponentOverrides(components.data, draft),
+              ...sessionComponentOverrides(components.data, current),
               fixApplicationSessionSettings: ({ value, onChange }) => (
                 <ApplicationSettingsEditor value={value} onChange={onChange} declared={source ? (declared.data ?? []) : []} />
               ),

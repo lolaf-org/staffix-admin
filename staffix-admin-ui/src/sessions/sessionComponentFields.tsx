@@ -18,7 +18,8 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import type { SessionComponents } from '../api/queries'
 import { OrPlaceholder } from '../settings/editors'
 import type { FieldOverride } from '../settings/SchemaForm'
-import { isPlaceholder, type JsonObject, type JsonValue } from '../settings/schema'
+import type { JsonObject, JsonValue } from '../settings/json'
+import { isPlaceholder } from '../settings/schema'
 
 /**
  * staffix's own: what an unset instance id means.

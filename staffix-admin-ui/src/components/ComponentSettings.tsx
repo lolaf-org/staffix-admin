@@ -16,9 +16,10 @@
 import { Alert, Flex, Skeleton } from 'antd'
 import { useCanWrite, useComponentSchemas, type ComponentRef } from '../api/queries'
 import { withUndescribed } from '../settings/inferredSchema'
-import type { JsonObject } from '../settings/schema'
+import type { JsonObject } from '../settings/json'
 import { SchemaForm } from '../settings/SchemaForm'
 import { ComponentEditor, RemoveButton, USED_BY_SESSIONS } from './ComponentEditor'
+import { SchemaError } from './SchemaError'
 import type { ChangeableKind, DescribedComponent } from './kinds'
 
 interface Props {
@@ -37,7 +38,7 @@ export function ComponentSettings({ engineId, component, kind }: Props) {
   const canWrite = useCanWrite()
   const { settings, usedByHighAvailability } = component
   const type = String(settings.type)
-  const undescribed = useComponentSchemas(engineId, { type })(type) === null
+  const undescribed = useComponentSchemas(engineId, { type }).schemaOf(type) === null
   if (!kind || !canWrite || usedByHighAvailability) return <SettingsView engineId={engineId} settings={settings} />
 
   const sessions = component.usedBy?.length ?? 0
@@ -56,8 +57,13 @@ export function ComponentSettings({ engineId, component, kind }: Props) {
 }
 
 function SettingsView({ engineId, settings }: { engineId: string; settings: JsonObject }) {
-  const schemaOf = useComponentSchemas(engineId, settings)
+  const { schemaOf, error } = useComponentSchemas(engineId, settings)
   const schema = schemaOf(String(settings.type))
-  if (schema === undefined) return <Skeleton active />
-  return <SchemaForm disabled schema={withUndescribed(schema ?? {}, settings)} value={settings} onChange={() => {}} schemaOf={schemaOf} />
+  if (schema === undefined && !error) return <Skeleton active />
+  return (
+    <Flex vertical gap={12}>
+      {error && <SchemaError error={error} />}
+      <SchemaForm disabled schema={withUndescribed(schema ?? {}, settings)} value={settings} onChange={() => {}} schemaOf={schemaOf} />
+    </Flex>
+  )
 }

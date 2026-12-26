@@ -15,8 +15,9 @@
  */
 import { keepPreviousData, queryOptions, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App } from 'antd'
-import { api, call, csrfHeader, ApiError, type Schemas } from './client'
-import { isObject, type JsonObject, type JsonSchema, type JsonValue, type SchemaOf } from '../settings/schema'
+import { api, call, csrfHeader, isNotFound, ApiError, type Schemas } from './client'
+import { isObject, type JsonObject, type JsonValue } from '../settings/json'
+import type { JsonSchema, SchemaOf } from '../settings/schema'
 import type { paths } from './schema'
 
 const POLL_INTERVAL_MS = 2000
@@ -185,26 +186,45 @@ export function useSessionSettingsSchema(engineId: string) {
   return useQuery({
     queryKey: ['sessionSettingsSchema', engineId],
     queryFn: () => call(api.GET('/api/engines/{engineId}/schemas/session-settings', enginePath(engineId))),
-    staleTime: Infinity,
   })
+}
+
+export interface ComponentSchemas {
+  schemaOf: SchemaOf
+  /**
+   * Why one could not be read, which says nothing of whether its type describes itself.
+   */
+  error?: Error
 }
 
 /**
  * The schemas of the types of component a document holds, its own included. A type that does not describe itself has none.
+ * They are read again at each use, as they list the objects the engine's application registers.
  */
-export function useComponentSchemas(engineId: string, document: JsonObject): SchemaOf {
+export function useComponentSchemas(engineId: string, document: JsonObject): ComponentSchemas {
   const types = componentTypesIn(document)
   const schemas = useQueries({
     queries: types.map((type) => ({
       queryKey: ['componentSchema', engineId, type],
-      queryFn: () => call(api.GET('/api/engines/{engineId}/schemas/components/{type}', { params: { path: { engineId, type } } })),
-      staleTime: Infinity,
+      queryFn: () => readComponentSchema(engineId, type),
       retry: false,
     })),
   })
-  return (type) => {
-    const schema = schemas[types.indexOf(type)]
-    return schema?.isError ? null : (schema?.data as JsonSchema | undefined)
+  return {
+    schemaOf: (type) => schemas[types.indexOf(type)]?.data,
+    error: schemas.find(({ data, error }) => data === undefined && error)?.error ?? undefined,
+  }
+}
+
+/**
+ * Null when there is none, as an answer to keep: a failed read starts over each time something else asks for it.
+ */
+async function readComponentSchema(engineId: string, type: string): Promise<JsonSchema | null> {
+  try {
+    return (await call(api.GET('/api/engines/{engineId}/schemas/components/{type}', { params: { path: { engineId, type } } }))) as JsonSchema
+  } catch (error) {
+    if (isNotFound(error)) return null
+    throw error
   }
 }
 
@@ -217,7 +237,6 @@ export function useComponentTypes(engineId: string) {
   return useQuery({
     queryKey: ['componentTypes', engineId],
     queryFn: () => call(api.GET('/api/engines/{engineId}/schemas/components', enginePath(engineId))),
-    staleTime: Infinity,
   })
 }
 

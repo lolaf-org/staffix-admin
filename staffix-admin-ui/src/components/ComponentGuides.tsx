@@ -16,7 +16,7 @@
 import { Collapse, Flex, Typography } from 'antd'
 import type { ReactNode } from 'react'
 import { componentTypesIn, useComponentSchemas } from '../api/queries'
-import type { JsonObject } from '../settings/schema'
+import type { JsonObject } from '../settings/json'
 import { typeName } from './kinds'
 
 /**
@@ -24,7 +24,7 @@ import { typeName } from './kinds'
  * has none.
  */
 export function ComponentGuides({ engineId, settings }: { engineId: string; settings: JsonObject }) {
-  const schemaOf = useComponentSchemas(engineId, settings)
+  const { schemaOf } = useComponentSchemas(engineId, settings)
   const guided = componentTypesIn(settings).flatMap((type) => {
     const about = schemaOf(type)?.['x-staffix']
     return about?.guide ? [{ type, guide: about.guide, jvmFlags: about.jvmFlags ?? [] }] : []

@@ -72,20 +72,14 @@ public class HaController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void setElectable(@PathVariable String engineId, @RequestBody ElectableRequest request) {
         String operation = request.electable() ? "end maintenance" : "start maintenance";
-        auditLog.record(engineId, operation, () -> {
-            gateway.setElectable(engineId, request.electable());
-            return operation;
-        }, done -> done);
+        auditLog.record(engineId, operation, () -> gateway.setElectable(engineId, request.electable()));
     }
 
     @PreAuthorize(WRITER)
     @PostMapping(ENGINE + "/resync")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resync(@PathVariable String engineId) {
-        auditLog.record(engineId, "resync all sessions", () -> {
-            gateway.resync(engineId);
-            return "resync all sessions";
-        }, done -> done);
+        auditLog.record(engineId, "resync all sessions", () -> gateway.resync(engineId));
     }
 
     @PreAuthorize(WRITER)

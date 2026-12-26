@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { isObject, type JsonObject, type JsonValue, type SchemaOf } from '../settings/schema'
+import { isObject, type JsonObject, type JsonValue } from '../settings/json'
+import type { SchemaOf } from '../settings/schema'
 
 /**
  * The kinds an engine's components come in, as staffix's `GET components` keys them, with what an engine without one
@@ -59,14 +60,6 @@ export function instanceIdPath(document: JsonObject, schemaOf: SchemaOf): string
   if (!wrapping) return ['instanceId']
   const wrapped = document[wrapping]
   return [wrapping, ...(isObject(wrapped) ? instanceIdPath(wrapped, schemaOf) : ['instanceId'])]
-}
-
-/**
- * What holds the components that can change while the engine runs.
- */
-export interface ComponentsStore {
-  instanceId: string
-  persistent: boolean
 }
 
 export interface SessionName {

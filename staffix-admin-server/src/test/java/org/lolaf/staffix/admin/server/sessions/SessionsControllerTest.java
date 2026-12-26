@@ -208,6 +208,16 @@ class SessionsControllerTest {
     }
 
     @Test
+    void anUpdateOfASessionThatCannotBeReadIsAuditedToo() throws Exception {
+        mockMvc.perform(put("/api/engines/london-prod/groups/fund-beta/sessions/unknown/settings").with(csrf()).param("restart", "false")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"testingMode\": true}"))
+                .andExpect(status().isNotFound());
+
+        verify(auditSink).record(argThat(entry -> entry.getOperation().equals("update settings")
+                && AuditOutcome.FAILED.equals(entry.getOutcome()) && "unknown".equals(entry.getSessionId())));
+    }
+
+    @Test
     void anUpdateMustSayWhetherToRestartTheLiveSession() throws Exception {
         String fundBeta = "/api/engines/london-prod/groups/fund-beta/sessions/trading/settings";
         String before = mockMvc.perform(get(fundBeta)).andReturn().getResponse().getContentAsString();

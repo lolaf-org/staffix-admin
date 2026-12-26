@@ -19,12 +19,13 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useEngineComponents, useEngines } from '../api/queries'
 import { WriteButton } from '../sessions/WriteButton'
-import type { JsonObject } from '../settings/schema'
+import type { JsonObject } from '../settings/json'
+import type { Store } from '../settings/StoreSelect'
 import { AddComponentModal } from './AddComponentModal'
 import { ComponentGuides } from './ComponentGuides'
 import { ComponentSettings } from './ComponentSettings'
 import { Users, UsersTags } from './ComponentUsers'
-import { describe, kindsOf, typeChain, type ChangeableKind, type ComponentKind, type ComponentsStore, type DescribedComponent } from './kinds'
+import { describe, kindsOf, typeChain, type ChangeableKind, type ComponentKind, type DescribedComponent } from './kinds'
 import { simpleName } from '../sessions/sessionComponentFields'
 
 /**
@@ -62,7 +63,7 @@ function EngineComponents({ engineId }: { engineId: string }) {
   if (components.isError) return <Alert type="error" title={components.error.message} />
 
   const byKind = components.data as Record<string, JsonObject[]>
-  const stores = (byKind.componentsStores ?? []) as unknown as ComponentsStore[]
+  const stores = (byKind.componentsStores ?? []) as unknown as Store[]
   return kindsOf(byKind).map((kind) => (kind.key === 'componentsStores'
     ? <StoresCard key={kind.key} kind={kind} stores={stores} />
     : <KindCard key={kind.key} engineId={engineId} kind={kind} stores={stores} />))
@@ -71,7 +72,7 @@ function EngineComponents({ engineId }: { engineId: string }) {
 /**
  * What holds the components that can change while the engine runs.
  */
-function StoresCard({ kind, stores }: { kind: ComponentKind; stores: ComponentsStore[] }) {
+function StoresCard({ kind, stores }: { kind: ComponentKind; stores: Store[] }) {
   return (
     <Card size="small" title={kind.label}>
       <Flex vertical gap={4}>
@@ -87,11 +88,11 @@ function StoresCard({ kind, stores }: { kind: ComponentKind; stores: ComponentsS
   )
 }
 
-function afterRestart(store: ComponentsStore): string {
+function afterRestart(store: Store): string {
   return store.persistent ? 'keeps changes when the engine restarts' : 'keeps changes in memory: the engine forgets them when it restarts'
 }
 
-function KindCard({ engineId, kind, stores }: { engineId: string; kind: ComponentKind; stores: ComponentsStore[] }) {
+function KindCard({ engineId, kind, stores }: { engineId: string; kind: ComponentKind; stores: Store[] }) {
   const [adding, setAdding] = useState(false)
   return (
     <Card size="small" title={kind.label}
@@ -131,7 +132,7 @@ interface ComponentProps {
   engineId: string
   kind?: ChangeableKind
   component: DescribedComponent
-  store?: ComponentsStore
+  store?: Store
 }
 
 function Component({ engineId, kind, component, store }: ComponentProps) {

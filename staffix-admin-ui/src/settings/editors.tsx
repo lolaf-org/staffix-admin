@@ -19,7 +19,8 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
 import { DURATION_UNITS, durationIn, type DurationUnit, formatDuration, parseDuration } from './duration'
-import { SECRET_MASK, codeName, isCode, isPlaceholder, type Choice, type JsonValue } from './schema'
+import type { JsonValue } from './json'
+import { SECRET_MASK, codeName, isCode, isPlaceholder, type Choice } from './schema'
 
 dayjs.extend(customParseFormat)
 

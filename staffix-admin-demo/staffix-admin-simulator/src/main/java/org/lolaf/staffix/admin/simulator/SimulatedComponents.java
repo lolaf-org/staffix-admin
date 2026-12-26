@@ -22,7 +22,6 @@ import org.lolaf.staffix.api.alerting.FixAlertsPublisherSettings;
 import org.lolaf.staffix.api.components.ComponentDefinition;
 import org.lolaf.staffix.api.components.EngineComponent;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
-import org.lolaf.staffix.api.pipeline.MessagesPipelineSettings;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
@@ -32,6 +31,7 @@ import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
@@ -50,7 +50,7 @@ final class SimulatedComponents {
 
     SimulatedComponents(List<? extends InstanceProvider<?>> settings, ObjectRegistry objects) {
         this.objects = objects;
-        this.components = new CopyOnWriteArrayList<>(settings.stream().map(each -> new SimulatedComponent(each, Optional.empty())).toList());
+        this.components = new CopyOnWriteArrayList<>(settings.stream().map(each -> SimulatedComponent.of(ComponentDefinition.of(each))).toList());
     }
 
     List<EngineComponent> all() {
@@ -66,7 +66,7 @@ final class SimulatedComponents {
     }
 
     void add(ComponentDefinition added, Collection<FixSessionSettings> sessions) {
-        requireValid(added.getSettings());
+        requireValid(added);
         if (find(added).isPresent()) {
             throw new IllegalStateException("The engine already has " + describe(added));
         }
@@ -78,11 +78,11 @@ final class SimulatedComponents {
                         + ", and these name another one, ignored until now: " + namingAnother);
             }
         }
-        components.add(new SimulatedComponent(added.getSettings(), added.getDocument()));
+        components.add(SimulatedComponent.of(added));
     }
 
     void replace(ComponentDefinition replacement, boolean acceptMessagesLoss, Collection<FixSessionSettings> sessions) {
-        requireValid(replacement.getSettings());
+        requireValid(replacement);
         EngineComponent current = require(replacement);
         List<String> users = namesOfThoseChoosing(current, sessions);
         if (current.getSettings() instanceof FixMessagesStoreSettings && !users.isEmpty() && !acceptMessagesLoss
@@ -90,7 +90,7 @@ final class SimulatedComponents {
             throw new IllegalStateException("Replacing " + describe(current) + " may lose the stored messages and sequence numbers of its"
                     + " sessions, as the new one does not store in the same place: " + users);
         }
-        components.set(components.indexOf(current), new SimulatedComponent(replacement.getSettings(), replacement.getDocument()));
+        components.set(components.indexOf(current), SimulatedComponent.of(replacement));
     }
 
     /**
@@ -118,7 +118,6 @@ final class SimulatedComponents {
         return switch (ofTheKindOf) {
             case FixMessagesStoreSettings store -> List.of(named(session.getFixMessageStoreInstanceId()));
             case FixMessagesLoggerSettings logger -> List.of(named(session.getFixMessageLoggerInstanceId()));
-            case MessagesPipelineSettings pipeline -> List.of(named(session.getFixMessagesPipelineInstanceId()));
             case FixAlertsPublisherSettings publisher -> List.of(named(session.getFixAlertsPublisherInstanceId()));
             case FixSessionsPluginSettings<?> plugin -> session.getFixSessionPluginsInstanceIds().entrySet().stream()
                     .map(chosen -> named(chosen.getValue()).and(component -> component instanceof FixSessionsPluginSettings<?> candidate
@@ -137,17 +136,14 @@ final class SimulatedComponents {
                 && files.getStorageDirectoryPath().equals(others.getStorageDirectoryPath());
     }
 
-    /**
-     * An engine always has a messages pipeline, its own.
-     */
     private boolean isFirstOfItsKind(ComponentDefinition added) {
-        return !(added.getSettings() instanceof MessagesPipelineSettings)
-                && components.stream().noneMatch(component -> kindOf(component).equals(kindOf(added)));
+        return components.stream().noneMatch(component -> kindOf(component).equals(kindOf(added)));
     }
 
-    private void requireValid(InstanceProvider<?> settings) {
-        List<String> refused = Stream.concat(SettingsConstraints.violations(settings).stream(),
-                SettingsConstraints.unusableObjects(settings, objects).stream()).toList();
+    private void requireValid(ComponentDefinition definition) {
+        InstanceProvider<?> settings = definition.getSettings();
+        List<String> refused = Stream.concat(SettingsConstraints.violations(settings, definition.getPlaceholders()).stream(),
+                SettingsConstraints.unusableObjects(settings, definition.getPlaceholders(), objects).stream()).toList();
         if (!refused.isEmpty()) {
             throw new IllegalArgumentException("Invalid component settings: " + settings.getClass().getSimpleName() + " '"
                     + settings.getInstanceId() + "': " + String.join("; ", refused));
@@ -182,6 +178,11 @@ final class SimulatedComponents {
     private static class SimulatedComponent implements EngineComponent {
         InstanceProvider<?> settings;
         Optional<String> document;
+        Map<String, String> placeholders;
+
+        static SimulatedComponent of(ComponentDefinition definition) {
+            return new SimulatedComponent(definition.getSettings(), definition.getDocument(), definition.getPlaceholders());
+        }
 
         @Override
         public String getComponentsStoreInstanceId() {

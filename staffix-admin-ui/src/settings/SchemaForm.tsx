@@ -19,24 +19,21 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { DURATION_UNITS, parseDuration } from './duration'
 import { CodeValue, DurationEditor, ListEditor, LocalTimeEditor, OrNone, OrPlaceholder, ReferenceEditor, SecretEditor, TimeZoneEditor, UnsetBooleanEditor } from './editors'
 import { withUndescribed } from './inferredSchema'
+import { isObject, withKey, type JsonObject, type JsonValue } from './json'
+import { humanize } from './labels'
 import { MapEditor } from './MapEditor'
+import { problemOf } from './problems'
 import {
   editableProperties,
-  humanize,
   isCode,
-  isObject,
   isStructured,
   itemsOf,
   kindOf,
-  problemOf,
   referencedType,
   resolve,
-  setAt,
   valuesOf,
   type FieldKind,
-  type JsonObject,
   type JsonSchema,
-  type JsonValue,
   type SchemaOf,
 } from './schema'
 
@@ -141,7 +138,7 @@ function FieldsGrid({ path, node, root, value, onChange, properties }: FieldsPro
       {properties.map(([name, child]) => {
         const fieldPath = [...path, name]
         const key = fieldPath.join('.')
-        const editor = { path: fieldPath, node: resolve(child, root), root, value: value[name], required: node.required?.includes(name), onChange: (next: JsonValue | undefined) => onChange(setAt(value, [name], next)) }
+        const editor = { path: fieldPath, node: resolve(child, root), root, value: value[name], required: node.required?.includes(name), onChange: (next: JsonValue | undefined) => onChange(withKey(value, name, next)) }
         return (
           <Col key={name} xs={24} md={12}>
             <ReadOnly when={readOnly.includes(key)}>
@@ -169,7 +166,7 @@ function section([name, child]: [string, JsonSchema], { path, root, value, onCha
         </Tooltip>
       </Space>
     ),
-    children: <Section path={sectionPath} node={node} root={root} value={value[name]} onChange={(next) => onChange(setAt(value, [name], next))} />,
+    children: <Section path={sectionPath} node={node} root={root} value={value[name]} onChange={(next) => onChange(withKey(value, name, next))} />,
   }
 }
 

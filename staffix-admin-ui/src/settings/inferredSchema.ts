@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 import { parseDuration } from './duration'
-import { isCode, isObject, type JsonObject, type JsonSchema, type JsonValue } from './schema'
+import { isObject, type JsonObject, type JsonValue } from './json'
+import { isCode, type JsonSchema } from './schema'
 
 const SETTING_NAME = /^[a-z][A-Za-z0-9]*$/
 

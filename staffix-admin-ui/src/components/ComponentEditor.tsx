@@ -14,15 +14,18 @@
  * limitations under the License.
  */
 import { DeleteOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Checkbox, Flex, Modal, Skeleton } from 'antd'
+import { Alert, App, Button, Checkbox, Flex, Skeleton } from 'antd'
 import { useState } from 'react'
 import { useComponentDocument, useComponentSchemas, useRemoveComponent, useReplaceComponent, type ComponentRef } from '../api/queries'
 import { WriteBlock, WriteButton } from '../sessions/WriteButton'
 import { ChangeProblems } from '../settings/ChangeProblems'
-import { problems, sameJson, withConstants, type JsonObject } from '../settings/schema'
+import type { JsonObject } from '../settings/json'
+import { RestartModal, savingOf } from '../settings/RestartModal'
 import { SchemaForm } from '../settings/SchemaForm'
+import { useSettingsDraft } from '../settings/useSettingsDraft'
 import { NodesHint } from './NodesHint'
 import { instanceIdPath } from './kinds'
+import { SchemaError } from './SchemaError'
 
 interface Props {
   componentRef: ComponentRef
@@ -39,64 +42,48 @@ export function ComponentEditor({ componentRef, sessions }: Props) {
   const { engineId, kind } = componentRef
   const document = useComponentDocument(componentRef)
   const replace = useReplaceComponent(componentRef)
-  const [draft, setDraft] = useState<JsonObject>()
-  const [invalid, setInvalid] = useState<string[]>([])
+  const { current, changed, invalid, setDraft, discard, check } = useSettingsDraft((document.data ?? {}) as JsonObject)
   const [toSave, setToSave] = useState<JsonObject>()
   const [acceptMessagesLoss, setAcceptMessagesLoss] = useState(false)
-  const stored = (document.data ?? {}) as JsonObject
-  const current = draft ?? stored
-  const schemaOf = useComponentSchemas(engineId, current)
+  const { schemaOf, error: schemaError } = useComponentSchemas(engineId, current)
   const type = current.type as string | undefined
   const schema = type === undefined ? undefined : schemaOf(type)
-  const changed = draft !== undefined && !sameJson(draft, stored)
 
   if (document.isPending) return <Skeleton active />
   if (document.isError) return <Alert type="error" title={document.error.message} />
 
-  const discard = () => {
-    setDraft(undefined)
-    setInvalid([])
-    replace.reset()
-  }
   const write = (complete: JsonObject, restart: boolean) =>
     replace.mutate({ document: complete, restart, acceptMessagesLoss }, {
       onSuccess: () => setDraft(undefined),
       onSettled: () => setToSave(undefined),
     })
   const save = () => {
-    const complete = withConstants(schema!, current)
-    const found = problems(schema!, complete, schemaOf)
-    setInvalid(found)
-    if (found.length > 0) return
+    const complete = check(schema!, schemaOf)
+    if (!complete) return
     setAcceptMessagesLoss(false)
     if (sessions > 0) setToSave(complete)
     else write(complete, false)
   }
 
-  const restarting = replace.isPending && replace.variables.restart
-  const savingForLater = replace.isPending && !replace.variables.restart
-
   return (
     <Flex vertical gap={12}>
       <Flex gap={8} wrap>
         <Button type="primary" disabled={!changed || !schema} loading={replace.isPending} onClick={save}>Save</Button>
-        <Button disabled={!changed} onClick={discard}>Discard</Button>
+        <Button disabled={!changed} onClick={() => { discard(); replace.reset() }}>Discard</Button>
         <RemoveButton componentRef={componentRef} blocked={sessions > 0 ? USED_BY_SESSIONS : undefined} />
       </Flex>
       {changed && <NodesHint engineId={engineId} />}
       <ChangeProblems invalid={invalid} error={replace.error} />
+      {schemaError && <SchemaError error={schemaError} />}
       {schema ? (
         <SchemaForm schema={schema} value={current} onChange={setDraft} schemaOf={schemaOf} readOnly={[instanceIdPath(current, schemaOf).join('.')]} />
-      ) : <Skeleton active />}
-      <Modal
+      ) : !schemaError && <Skeleton active />}
+      <RestartModal
         title={sessions === 1 ? 'A session uses it' : `${sessions} sessions use it`}
         open={toSave !== undefined}
+        saving={savingOf(replace)}
         onCancel={() => setToSave(undefined)}
-        footer={[
-          <Button key="cancel" onClick={() => setToSave(undefined)}>Cancel</Button>,
-          <Button key="later" loading={savingForLater} disabled={restarting} onClick={() => write(toSave!, false)}>At next connection</Button>,
-          <Button key="restart" type="primary" danger loading={restarting} disabled={savingForLater} onClick={() => write(toSave!, true)}>Restart now</Button>,
-        ]}
+        onChoose={(restart) => write(toSave!, restart)}
       >
         <Flex vertical gap={12}>
           Restart the ones logged on now (each is logged out and disconnected, then reconnects), or let each move to the new
@@ -108,7 +95,7 @@ export function ComponentEditor({ componentRef, sessions }: Props) {
             </Checkbox>
           )}
         </Flex>
-      </Modal>
+      </RestartModal>
     </Flex>
   )
 }

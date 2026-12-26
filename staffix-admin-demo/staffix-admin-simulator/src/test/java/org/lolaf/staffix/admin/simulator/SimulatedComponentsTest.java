@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.lolaf.ringos.Deadline;
 import org.lolaf.staffix.admin.http.HttpAdminApiSettings;
 import org.lolaf.staffix.api.admin.AdminApiExporter;
+import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
 import org.lolaf.staffix.api.session.FixSession;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 
@@ -172,6 +173,35 @@ class SimulatedComponentsTest {
         change(204, "PUT", plugin + "?restart=true", document.toString());
 
         assertThat(meters()).anyMatch(name -> name.contains("decod"));
+    }
+
+    @Test
+    void aThrottledMonitoringPluginHasMeters() throws Exception {
+        add(201, "{\"schemaVersion\":1,\"type\":\"ThrottlingFixSessionsPluginSettings\",\"maxReceivedMessages\":10,\"delegateSettings\":"
+                + "{\"type\":\"OtlpMicrometerMonitoringManagerSettings\",\"instanceId\":\"throttled\",\"otlpEndpointUrl\":\"http://otel:4318\"}}");
+
+        FixSessionSettings settings = acme().getFixSessionSettings();
+        paris.updateFixSessionSettings(settings.getFixSessionId(),
+                settings.toBuilder().clearFixSessionPluginsInstanceIds()
+                        .fixSessionPluginsInstanceId(FixSessionsMonitoringManager.class, "throttled").build(), true);
+
+        assertThat(meters()).isNotEmpty();
+    }
+
+    @Test
+    void aRefusedValueReadFromAPlaceholderIsNamedByItsPlaceholder() throws Exception {
+        System.setProperty("simulated.filter", "resolved-value");
+        try {
+            String document = ((ObjectNode) read("components/messages-logger/clients-otlp"))
+                    .put("messageFilter", "${sysprop:simulated.filter}").toString();
+
+            HttpResponse<String> refused = call("PUT", "components/messages-logger/clients-otlp?restart=false", document);
+
+            assertThat(refused.statusCode()).isEqualTo(400);
+            assertThat(refused.body()).contains("${sysprop:simulated.filter}").doesNotContain("resolved-value");
+        } finally {
+            System.clearProperty("simulated.filter");
+        }
     }
 
     private Iterable<String> meters() {

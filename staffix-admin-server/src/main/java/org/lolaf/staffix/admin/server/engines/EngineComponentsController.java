@@ -104,9 +104,10 @@ public class EngineComponentsController {
                                  @RequestParam(required = false) @Nullable String type, @RequestParam boolean restart,
                                  @RequestParam(defaultValue = "false") boolean acceptMessagesLoss, @RequestBody JsonNode document) {
         ComponentRef component = ComponentRef.of(engineId, kind, instanceId, type);
-        String changes = SettingsChanges.describe(gateway.getComponent(component), document);
-        auditLog.record(engineId, "replace " + component + (restart ? " and restart its sessions" : "")
-                        + (acceptMessagesLoss ? ", accepting the loss of messages" : "") + ": " + changes,
+        String operation = "replace " + component + (restart ? " and restart its sessions" : "")
+                + (acceptMessagesLoss ? ", accepting the loss of messages" : "");
+        JsonNode current = auditLog.recordFailure(engineId, operation, () -> gateway.getComponent(component));
+        auditLog.record(engineId, operation + ": " + SettingsChanges.describe(current, document),
                 () -> gateway.replaceComponent(component, document, restart, acceptMessagesLoss));
     }
 
@@ -123,8 +124,22 @@ public class EngineComponentsController {
     @PostMapping("/components-stores/{componentsStore}/components")
     @ResponseStatus(HttpStatus.CREATED)
     public void addComponent(@PathVariable String engineId, @PathVariable String componentsStore, @RequestBody JsonNode document) {
-        String component = document.path("type").asString("?") + " '" + document.path("instanceId").asString(DEFAULT_INSTANCE_ID) + "'";
+        String component = document.path("type").asString("?") + " '" + instanceIdOf(document) + "'";
         auditLog.record(engineId, "add " + component + " to components store " + componentsStore,
                 () -> gateway.addComponent(engineId, componentsStore, document));
+    }
+
+    /**
+     * A wrapper has no instance id setting: its id is that of the component it holds.
+     */
+    private static String instanceIdOf(JsonNode document) {
+        if (document.has("instanceId")) {
+            return document.path("instanceId").asString(DEFAULT_INSTANCE_ID);
+        }
+        return document.valueStream()
+                .filter(held -> held.path("type").isString())
+                .findFirst()
+                .map(EngineComponentsController::instanceIdOf)
+                .orElse(DEFAULT_INSTANCE_ID);
     }
 }
