@@ -392,7 +392,7 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized List<InstanceProvider<?>> getComponentsSettings() {
-        List<InstanceProvider<?>> settings = getComponents().stream().map(EngineComponent::getSettings)
+        List<InstanceProvider<?>> settings = getChangeableComponents().stream().map(EngineComponent::getSettings)
                 .collect(Collectors.toCollection(ArrayList::new));
         if (adminApi != null) {
             settings.add(adminApi);
@@ -404,7 +404,7 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public List<EngineComponent> getComponents() {
+    public List<EngineComponent> getChangeableComponents() {
         return components.all();
     }
 

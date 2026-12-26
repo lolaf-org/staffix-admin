@@ -143,16 +143,16 @@ class SimulatedEngineTest {
 
     @Test
     void namesTheStoreHoldingItsComponents() {
-        assertThat(paris.getComponents()).hasSize(5).allSatisfy(component ->
+        assertThat(paris.getChangeableComponents()).hasSize(5).allSatisfy(component ->
                 assertThat(paris.isComponentsStorePersistent(component.getComponentsStoreInstanceId())).isFalse());
     }
 
     @Test
     void namesTheSessionsUsingEachComponent() {
         List<FixSessionId> sessions = paris.getAcceptorsSessions().stream().flatMap(acceptor -> acceptor.getFixSessionIds().stream()).toList();
-        EngineComponent store = paris.getComponents().getLast();
+        EngineComponent store = paris.getChangeableComponents().getLast();
         assertThat(paris.getSessionsUsing(store)).containsAll(sessions).hasSize(sessions.size() + paris.getInitiatorsTargets().size());
-        assertThat(paris.getComponents()).flatExtracting(paris::getSessionsUsing)
+        assertThat(paris.getChangeableComponents()).flatExtracting(paris::getSessionsUsing)
                 .as("a logger and a monitoring plugin each").hasSize(3 * paris.getSessionsUsing(store).size());
     }
 
