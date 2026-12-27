@@ -12,6 +12,8 @@ A message store, messages logger, messages pipeline, alerts publisher or session
   the JVM options it needs. A component of your own has a guide once it describes itself with staffix's Maven plugin.
 - The components store holding it, and whether that store keeps a change when the engine restarts.
 
+How the settings read:
+
 - Settings are laid out as in the [settings of a session](sessions.md#settings-tab): point at the "?" beside a label for
   the setting's name in staffix and what it does. A component that does not describe itself shows its settings without
   descriptions. A setting left at its default shows that default.

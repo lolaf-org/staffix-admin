@@ -35,9 +35,8 @@ could mean.
 
 ### Changed
 
-- **Engines must run staffix 0.9.3.** The console refuses an older one, which then stops announcing itself until it is
-  upgraded and restarted. After going back to an earlier console, ask the engine to announce itself again; see [Connecting
-  engines](docs/connecting-engines.md).
+- **Engines must run staffix 0.9.3.** The console refuses an older one, which goes on announcing itself until it is
+  upgraded. See [Connecting engines](docs/connecting-engines.md).
 - **A setting read through a placeholder shows the placeholder**, not the value it resolves to.
 
 ### Fixed
