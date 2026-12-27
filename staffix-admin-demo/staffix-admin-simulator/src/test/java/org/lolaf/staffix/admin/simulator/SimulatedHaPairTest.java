@@ -18,6 +18,7 @@ package org.lolaf.staffix.admin.simulator;
 import org.junit.jupiter.api.Test;
 import org.lolaf.staffix.api.ComponentProbeScope;
 import org.lolaf.staffix.api.alerting.ProbeId;
+import org.lolaf.staffix.api.components.ComponentDefinition;
 import org.lolaf.staffix.api.ha.HaAdmin;
 import org.lolaf.staffix.api.ha.HaSessionStatus;
 import org.lolaf.staffix.api.ha.HaStatus;
@@ -26,6 +27,7 @@ import org.lolaf.staffix.api.ha.SwitchoverOutcome;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionProbeScope;
 import org.lolaf.staffix.api.session.FixSessionSettings;
+import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.time.Duration;
 import java.util.List;
@@ -62,6 +64,17 @@ class SimulatedHaPairTest {
         assertThat(a.getStatus().getPairName()).isEqualTo("geneva-gateway").isEqualTo(b.getStatus().getPairName());
         assertThat(a.getStatus().getRole()).isEqualTo(Role.LEADER);
         assertThat(b.getStatus().getRole()).isEqualTo(Role.FOLLOWER);
+    }
+
+    @Test
+    void theStandbyRefusesAStoreElsewhereEvenWithTheLossOfMessagesAccepted() {
+        ComponentDefinition elsewhere = ComponentDefinition.of(FileMessageStoreSettings.builder().storageDirectoryPath("elsewhere").build());
+        ComponentDefinition samePlace = ComponentDefinition.of(FileMessageStoreSettings.builder().storageDirectoryPath("data/geneva-b/store").build());
+
+        assertThatThrownBy(() -> second.replaceComponent(elsewhere, false, true))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("while this node follows").hasMessageContaining("acme.trading");
+        second.replaceComponent(samePlace, false, false);
+        first.replaceComponent(elsewhere, false, true);
     }
 
     @Test

@@ -81,12 +81,21 @@ final class SimulatedComponents {
         components.add(SimulatedComponent.of(added));
     }
 
-    void replace(ComponentDefinition replacement, boolean acceptMessagesLoss, Collection<FixSessionSettings> sessions) {
+    /**
+     * @param standby whether the engine follows, the sessions' messages then going to the current store from the leader
+     */
+    void replace(ComponentDefinition replacement, boolean acceptMessagesLoss, boolean standby, Collection<FixSessionSettings> sessions) {
         requireValid(replacement);
         EngineComponent current = require(replacement);
         List<String> users = namesOfThoseChoosing(current, sessions);
-        if (current.getSettings() instanceof FixMessagesStoreSettings && !users.isEmpty() && !acceptMessagesLoss
-                && !isSameStorage(current.getSettings(), replacement.getSettings())) {
+        boolean mayLoseMessages = current.getSettings() instanceof FixMessagesStoreSettings && !users.isEmpty()
+                && !isSameStorage(current.getSettings(), replacement.getSettings());
+        if (mayLoseMessages && standby) {
+            throw new IllegalStateException("Cannot replace " + describe(current) + " by one that does not store in a place known to be the"
+                    + " same while this node follows: the leader's messages would still go to the old one, and a failover would run these"
+                    + " sessions without them: " + users);
+        }
+        if (mayLoseMessages && !acceptMessagesLoss) {
             throw new IllegalStateException("Replacing " + describe(current) + " may lose the stored messages and sequence numbers of its"
                     + " sessions, as the new one does not store in the same place: " + users);
         }

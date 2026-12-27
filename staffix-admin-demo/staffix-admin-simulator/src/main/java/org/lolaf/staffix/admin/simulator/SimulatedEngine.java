@@ -455,7 +455,7 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized void replaceComponent(ComponentDefinition component, boolean restartLiveSessions, boolean acceptMessagesLoss) {
-        components.replace(component, acceptMessagesLoss, storedSettings());
+        components.replace(component, acceptMessagesLoss, standby, storedSettings());
         applyChangeOf(component, restartLiveSessions);
     }
 
