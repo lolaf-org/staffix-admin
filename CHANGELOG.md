@@ -14,6 +14,38 @@ between releases. A section is written when the version it belongs to is being c
 carries the right number and date the first time and the workflow's check has exactly one heading it
 could mean.
 
+## [0.9.2] - 2026-12-27
+
+### Added
+
+- **A Components page** shows what an engine runs with: its message stores, message loggers, messages pipelines, alerts
+  publishers, session plugins and the rest, each with its settings, the sessions using it and staffix's advice for running
+  it. Secrets are never shown. See [Components](docs/components.md).
+- **Components are added, changed and removed from the console**, without restarting the engine, by users with the `WRITER`
+  role. The forms are built from the engine's own description of each component, your own components included once they
+  describe themselves with staffix's Maven plugin. When sessions use what you change, the console asks whether to restart
+  them now or let each take the change when it next connects. Every change is audited, by the names of the settings changed
+  and never their values.
+- **The components a session uses are changed from its settings too**: each one's own settings show in the session's form,
+  and are edited in place.
+- **Any session setting can be a placeholder**, such as `${env:NAME}`, whatever its type. The engine resolves it and keeps the
+  placeholder in the session's settings.
+- **A session's messages pipeline and alerts publisher are picked from those the engine has**, as its store and logger are.
+- **A value out of its limits is flagged as you type it**, where the engine refused it at save.
+
+### Changed
+
+- **Engines must run staffix 0.9.3.** The console refuses an older one, which then stops announcing itself until it is
+  upgraded and restarted. After going back to an earlier console, ask the engine to announce itself again; see [Connecting
+  engines](docs/connecting-engines.md).
+- **A setting read through a placeholder shows the placeholder**, not the value it resolves to.
+
+### Fixed
+
+- **A change that fails because the engine does not answer is audited.** A change of a session's settings was missing from the
+  audit log when the console could not read the current ones first.
+- **A duration keeps its unit while you type it.** Typing 605 seconds switched the field to minutes on the way.
+
 ## [0.9.1] - 2026-12-06
 
 ### Added
@@ -127,5 +159,6 @@ or later with its HTTP admin API.
   into `plugins/`. The interfaces they implement are on Maven Central, as `org.lolaf.staffix.admin:staffix-admin-*-spi`,
   with sources and javadoc.
 
+[0.9.2]: https://github.com/lolaf-org/staffix-admin/releases/tag/v0.9.2
 [0.9.1]: https://github.com/lolaf-org/staffix-admin/releases/tag/v0.9.1
 [0.9.0]: https://github.com/lolaf-org/staffix-admin/releases/tag/v0.9.0
