@@ -13,14 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Alert, Flex, Skeleton } from 'antd'
+import { Alert } from 'antd'
 import { useCanWrite, useComponentSchemas, type ComponentRef } from '../api/queries'
-import { withUndescribed } from '../settings/inferredSchema'
-import type { JsonObject } from '../settings/json'
-import { SchemaForm } from '../settings/SchemaForm'
-import { ComponentEditor, RemoveButton, USED_BY_SESSIONS } from './ComponentEditor'
-import { SchemaError } from './SchemaError'
+import { ComponentEditor } from './ComponentEditor'
 import type { ChangeableKind, DescribedComponent } from './kinds'
+import { SettingsView } from './SettingsView'
+import { UneditableComponent } from './UneditableComponent'
 
 interface Props {
   engineId: string
@@ -43,27 +41,13 @@ export function ComponentSettings({ engineId, component, kind }: Props) {
 
   const sessions = component.usedBy?.length ?? 0
   const componentRef: ComponentRef = { engineId, kind, instanceId: String(settings.instanceId), type: kind === 'session-plugin' ? type : undefined }
-  if (!undescribed) return <ComponentEditor componentRef={componentRef} sessions={sessions} />
+  if (!undescribed) return <ComponentEditor componentRef={componentRef} sessions={sessions} settings={settings} />
   return (
-    <Flex vertical gap={12}>
-      <Flex><RemoveButton componentRef={componentRef} blocked={sessions > 0 ? USED_BY_SESSIONS : undefined} /></Flex>
+    <UneditableComponent componentRef={componentRef} sessions={sessions} settings={settings} reason={(
       <Alert
         type="info"
         title={<>Its type does not describe its settings, so they cannot be edited here. Build it with <a href="https://staffix.lolaf.org/writing-components/#describing-it-for-tools" target="_blank" rel="noreferrer">staffix's Maven plugin</a> to get a form.</>}
       />
-      <SettingsView engineId={engineId} settings={settings} />
-    </Flex>
-  )
-}
-
-function SettingsView({ engineId, settings }: { engineId: string; settings: JsonObject }) {
-  const { schemaOf, error } = useComponentSchemas(engineId, settings)
-  const schema = schemaOf(String(settings.type))
-  if (schema === undefined && !error) return <Skeleton active />
-  return (
-    <Flex vertical gap={12}>
-      {error && <SchemaError error={error} />}
-      <SchemaForm disabled schema={withUndescribed(schema ?? {}, settings)} value={settings} onChange={() => {}} schemaOf={schemaOf} />
-    </Flex>
+    )} />
   )
 }

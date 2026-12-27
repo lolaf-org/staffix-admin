@@ -41,6 +41,13 @@ export function isNotFound(error: unknown): boolean {
 }
 
 /**
+ * The engine understood but cannot do it as it stands.
+ */
+export function isConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409
+}
+
+/**
  * Metrics or logs of an engine no connector serves: a state to show, not a failure.
  */
 export const isNotCollected = isNotFound
