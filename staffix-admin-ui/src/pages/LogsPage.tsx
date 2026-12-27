@@ -15,15 +15,16 @@
  */
 import { useState } from 'react'
 import { Card, Empty, Flex, Select } from 'antd'
-import { useEngines, useGroups } from '../api/queries'
+import { useEngines, useInitialEngine, useGroups } from '../api/queries'
 import { LogsPanel } from '../telemetry/LogsPanel'
 
 export function LogsPage() {
   const engines = useEngines()
+  const initialEngine = useInitialEngine()
   const [engineId, setEngineId] = useState<string>()
   const [group, setGroup] = useState<string>()
   const [sessionId, setSessionId] = useState<string>()
-  const engine = engineId ?? engines.data?.[0]?.engineId
+  const engine = engineId ?? initialEngine
   const groups = useGroups(engine)
   const configIds = groups.data?.find((g) => g.group === group)?.sessions.flatMap((s) => s.configIds) ?? []
 

@@ -15,6 +15,7 @@
  */
 import { keepPreviousData, queryOptions, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App } from 'antd'
+import { useState } from 'react'
 import { api, call, csrfHeader, isNotFound, ApiError, type Schemas } from './client'
 import { isObject, type JsonObject, type JsonValue } from '../settings/json'
 import type { JsonSchema, SchemaOf } from '../settings/schema'
@@ -41,6 +42,16 @@ export function useEngines() {
     queryFn: () => call(api.GET('/api/engines')),
     refetchInterval: POLL_INTERVAL_MS,
   })
+}
+
+/**
+ * The first engine there was when the page opened: one that sorts before it later does not take its place.
+ */
+export function useInitialEngine(): string | undefined {
+  const first = useEngines().data?.[0]?.engineId
+  const [initial, setInitial] = useState<string>()
+  if (initial === undefined && first !== undefined) setInitial(first)
+  return initial ?? first
 }
 
 export function useHaPairs() {

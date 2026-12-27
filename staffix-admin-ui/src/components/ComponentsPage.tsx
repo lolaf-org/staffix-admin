@@ -17,7 +17,7 @@ import { Alert, Card, Collapse, Empty, Flex, Select, Skeleton, Space, Typography
 import { PlusOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useEngineComponents, useEngines } from '../api/queries'
+import { useEngineComponents, useEngines, useInitialEngine } from '../api/queries'
 import { WriteButton } from '../sessions/WriteButton'
 import type { JsonObject } from '../settings/json'
 import type { Store } from '../settings/StoreSelect'
@@ -33,14 +33,15 @@ import { simpleName } from '../sessions/sessionComponentFields'
  */
 export function ComponentsPage() {
   const engines = useEngines()
+  const initialEngine = useInitialEngine()
   const [params, setParams] = useSearchParams()
-  const engineId = params.get('engine') ?? engines.data?.[0]?.engineId
+  const engineId = params.get('engine') ?? initialEngine
 
-  if (engines.isPending) return <Skeleton active />
-  if (engines.isError) return <Alert type="error" title={engines.error.message} />
+  if (!engines.data) return engines.isError ? <Alert type="error" title={engines.error.message} /> : <Skeleton active />
 
   return (
     <Flex vertical gap={16}>
+      {engines.isError && <Alert type="error" title={engines.error.message} />}
       <Flex wrap gap={12} align="center">
         <Select
           placeholder="Engine"
@@ -59,14 +60,18 @@ export function ComponentsPage() {
 function EngineComponents({ engineId }: { engineId: string }) {
   const components = useEngineComponents(engineId)
 
-  if (components.isPending) return <Skeleton active />
-  if (components.isError) return <Alert type="error" title={components.error.message} />
+  if (!components.data) return components.isError ? <Alert type="error" title={components.error.message} /> : <Skeleton active />
 
   const byKind = components.data as Record<string, JsonObject[]>
   const stores = (byKind.componentsStores ?? []) as unknown as Store[]
-  return kindsOf(byKind).map((kind) => (kind.key === 'componentsStores'
-    ? <StoresCard key={kind.key} kind={kind} stores={stores} />
-    : <KindCard key={kind.key} engineId={engineId} kind={kind} stores={stores} />))
+  return (
+    <>
+      {components.isError && <Alert type="error" title={components.error.message} />}
+      {kindsOf(byKind).map((kind) => (kind.key === 'componentsStores'
+        ? <StoresCard key={kind.key} kind={kind} stores={stores} />
+        : <KindCard key={kind.key} engineId={engineId} kind={kind} stores={stores} />))}
+    </>
+  )
 }
 
 /**

@@ -15,7 +15,7 @@
  */
 import { Card, Empty, Flex, Select } from 'antd'
 import { useSearchParams } from 'react-router'
-import { useEngines, useGroups, type MetricScope } from '../api/queries'
+import { useEngines, useInitialEngine, useGroups, type MetricScope } from '../api/queries'
 import { MetricsPanel } from '../telemetry/MetricsPanel'
 import { metricsRoute } from '../telemetry/routes'
 
@@ -24,8 +24,9 @@ import { metricsRoute } from '../telemetry/routes'
  */
 export function MetricsPage() {
   const engines = useEngines()
+  const initialEngine = useInitialEngine()
   const [params, setParams] = useSearchParams()
-  const engine = params.get('engine') ?? engines.data?.[0]?.engineId
+  const engine = params.get('engine') ?? initialEngine
   const group = params.get('group') ?? undefined
   const sessionId = params.get('session') ?? undefined
   const groups = useGroups(engine)

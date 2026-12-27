@@ -58,7 +58,7 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
   const { current, changed, invalid, setDraft, discard, check } = useSettingsDraft(stored)
   const [documentToSave, setDocumentToSave] = useState<JsonObject>()
 
-  if (settings.isError) return <Alert type="error" title={settings.error.message} />
+  if (settings.isError && !settings.data) return <Alert type="error" title={settings.error.message} />
   if (schema.error && !schema.data) return <Alert type="error" title={schema.error.message} />
   if (!settings.data || !schema.data) return <Skeleton active />
 
@@ -83,6 +83,7 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
 
   return (
     <Flex vertical gap={12}>
+      {settings.isError && <Alert type="error" title={settings.error.message} />}
       {detail.sessionSettingsStore === undefined ? (
         <Alert type="warning" title="No session settings store holds this session: its settings cannot be changed here." />
       ) : store && !store.persistent ? (

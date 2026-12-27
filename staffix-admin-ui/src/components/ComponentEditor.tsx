@@ -49,8 +49,7 @@ export function ComponentEditor({ componentRef, sessions }: Props) {
   const type = current.type as string | undefined
   const schema = type === undefined ? undefined : schemaOf(type)
 
-  if (document.isPending) return <Skeleton active />
-  if (document.isError) return <Alert type="error" title={document.error.message} />
+  if (!document.data) return document.isError ? <Alert type="error" title={document.error.message} /> : <Skeleton active />
 
   const write = (complete: JsonObject, restart: boolean) =>
     replace.mutate({ document: complete, restart, acceptMessagesLoss }, {
@@ -67,6 +66,7 @@ export function ComponentEditor({ componentRef, sessions }: Props) {
 
   return (
     <Flex vertical gap={12}>
+      {document.isError && <Alert type="error" title={document.error.message} />}
       <Flex gap={8} wrap>
         <Button type="primary" disabled={!changed || !schema} loading={replace.isPending} onClick={save}>Save</Button>
         <Button disabled={!changed} onClick={() => { discard(); replace.reset() }}>Discard</Button>

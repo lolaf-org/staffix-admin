@@ -45,6 +45,10 @@ could mean.
 - **A change that fails because the engine does not answer is audited.** A change of a session's settings was missing from the
   audit log when the console could not read the current ones first.
 - **A duration keeps its unit while you type it.** Typing 605 seconds switched the field to minutes on the way.
+- **What you are typing is kept when the engine stops answering.** The page showed the error in place of the form. It now shows
+  it above.
+- **The Metrics and Logs pages stay on the engine they opened on.** They moved to another one when it announced itself and came
+  first in the list.
 
 ## [0.9.1] - 2026-12-06
 
