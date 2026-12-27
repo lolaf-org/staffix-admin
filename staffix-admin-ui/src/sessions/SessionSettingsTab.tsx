@@ -30,6 +30,7 @@ import {
 import { pairOf, REPLICATED_CHANGE_HINT } from '../ha/pairs'
 import { ApplicationSettingsEditor } from '../settings/ApplicationSettingsEditor'
 import { ChangeProblems } from '../settings/ChangeProblems'
+import { PlaceholdersWarning } from '../settings/PlaceholdersWarning'
 import { SchemaForm } from '../settings/SchemaForm'
 import { WriteBlock } from './WriteButton'
 import { sameJson, type JsonObject } from '../settings/json'
@@ -118,6 +119,7 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
           ? 'Changing its id replaces the session: it is logged out and disconnected, then runs under the new id.'
           : 'Restart it on the new settings now (it is logged out and disconnected, then reconnects), or keep it running on its current ones until it next connects?'}
       </RestartModal>
+      <PlaceholdersWarning stored={stored} current={current} />
       <ChangeProblems invalid={invalid} error={update.error} />
       <Typography.Text type="secondary">Hover a label for the setting's name and what it does. Any setting can hold a placeholder, such as {'${env:NAME}'}.</Typography.Text>
       <SchemaForm

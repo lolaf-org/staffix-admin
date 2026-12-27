@@ -77,9 +77,11 @@ session's id always restarts it.
   blind, and left empty keeps its value; the bin beside it removes the value. Certificates stay as the engine's files configure them.
 - Any setting can be read from elsewhere through a placeholder such as `${env:NAME}`: type it in a text field, or
   point at a field of another type and use the "Use a placeholder" button that shows above it. The field then shows the
-  placeholder, not the value it resolves to. It can be replaced by another placeholder; the engine refuses a plain
-  value, as the value belongs to the placeholder's source. A secret whose placeholder has a default stays hidden, as the
-  default may be the secret.
+  placeholder, not the value it resolves to. Replace it by another placeholder or by a plain value, or clear it to go
+  back to the default: the form then warns that the setting no longer follows the environment variable or property. A
+  value equal to what the placeholder resolves to is no change, and keeps it. The engine refuses a plain value for a
+  secret, which its store would save in clear. A secret whose placeholder has a default stays hidden, as the default may
+  be the secret.
 - A store backed by files keeps the change. One held in memory loses it when the engine restarts, as the tab says.
 - Every change is audited by the names of the fields it changed, never their values.
 

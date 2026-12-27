@@ -29,7 +29,8 @@ could mean.
 - **The components a session uses are changed from its settings too**: each one's own settings show in the session's form,
   and are edited in place.
 - **Any session setting can be a placeholder**, such as `${env:NAME}`, whatever its type. The engine resolves it and keeps the
-  placeholder in the session's settings.
+  placeholder in the session's settings. A plain value can take its place, except for a secret, and the form warns that the
+  setting then no longer follows the environment variable or property.
 - **A session's messages pipeline and alerts publisher are picked from those the engine has**, as its store and logger are.
 - **A value out of its limits is flagged as you type it**, where the engine refused it at save.
 

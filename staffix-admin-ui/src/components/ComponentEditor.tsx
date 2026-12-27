@@ -20,6 +20,7 @@ import { useComponentDocument, useComponentSchemas, useRemoveComponent, useRepla
 import { WriteBlock, WriteButton } from '../sessions/WriteButton'
 import { ChangeProblems } from '../settings/ChangeProblems'
 import type { JsonObject } from '../settings/json'
+import { PlaceholdersWarning } from '../settings/PlaceholdersWarning'
 import { RestartModal, savingOf } from '../settings/RestartModal'
 import { SchemaForm } from '../settings/SchemaForm'
 import { useSettingsDraft } from '../settings/useSettingsDraft'
@@ -73,6 +74,7 @@ export function ComponentEditor({ componentRef, sessions }: Props) {
         <RemoveButton componentRef={componentRef} blocked={sessions > 0 ? USED_BY_SESSIONS : undefined} />
       </Flex>
       {changed && <NodesHint engineId={engineId} />}
+      <PlaceholdersWarning stored={document.data as JsonObject} current={current} />
       <ChangeProblems invalid={invalid} error={replace.error} />
       {schemaError && <SchemaError error={schemaError} />}
       {schema ? (
