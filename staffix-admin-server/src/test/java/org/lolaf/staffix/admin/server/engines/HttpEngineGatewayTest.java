@@ -929,6 +929,22 @@ class HttpEngineGatewayTest {
     }
 
     @Test
+    void aSessionChangeWaitingForAComponentsMayTakeLongerThanTheRequestTimeout() {
+        JsonNode settings = JsonMapper.shared().readTree("{}");
+        SessionRef slow = SessionRef.of("alpha-engine", "alpha", "slow");
+        List<String> changes = List.of("PUT sessions/alpha/slow/settings", "DELETE sessions/alpha/slow/settings",
+                "POST session-settings-stores/slow/sessions", "POST sessions/alpha/slow/activate");
+        hanging.addAll(changes);
+
+        gateway.updateSessionSettings(slow, settings, false);
+        gateway.removeSession(slow);
+        gateway.addSession("alpha-engine", "slow", settings);
+        gateway.activate(slow, "backup");
+
+        assertThat(requests.stream().map(request -> request.replaceFirst("\\?.*", ""))).containsAll(changes);
+    }
+
+    @Test
     void storesSchemaAndApplicationSettingsAreRead() {
         assertThat(gateway.listSessionSettingsStores("alpha-engine"))
                 .containsExactly(SessionSettingsStore.builder().instanceId("main").persistent(true).build());
