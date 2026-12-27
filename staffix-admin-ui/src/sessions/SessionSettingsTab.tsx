@@ -56,7 +56,7 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
   const blocked = useContext(WriteBlock)
   const pairs = useHaPairs()
   const stored = (settings.data ?? {}) as JsonObject
-  const { current, changed, invalid, setDraft, discard, check } = useSettingsDraft(stored)
+  const { current, changed, invalid, setDraft, saved, discard, check } = useSettingsDraft(stored)
   const [documentToSave, setDocumentToSave] = useState<JsonObject>()
 
   if (settings.isError && !settings.data) return <Alert type="error" title={settings.error.message} />
@@ -71,7 +71,7 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
 
   const write = (document: JsonObject, restart: boolean) =>
     update.mutate({ settings: document, restart }, {
-      onSuccess: () => setDraft(undefined),
+      onSuccess: () => saved(current),
       onSettled: () => setDocumentToSave(undefined),
     })
 

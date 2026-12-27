@@ -48,7 +48,7 @@ export function ComponentEditor({ componentRef, sessions, settings }: Props) {
   const { engineId, kind } = componentRef
   const document = useComponentDocument(componentRef)
   const replace = useReplaceComponent(componentRef)
-  const { current, changed, invalid, setDraft, discard, check } = useSettingsDraft((document.data ?? {}) as JsonObject)
+  const { current, changed, invalid, setDraft, saved, discard, check } = useSettingsDraft((document.data ?? {}) as JsonObject)
   const [toSave, setToSave] = useState<JsonObject>()
   const [acceptMessagesLoss, setAcceptMessagesLoss] = useState(false)
   const { schemaOf, error: schemaError } = useComponentSchemas(engineId, current)
@@ -64,7 +64,7 @@ export function ComponentEditor({ componentRef, sessions, settings }: Props) {
 
   const write = (complete: JsonObject, restart: boolean) =>
     replace.mutate({ document: complete, restart, acceptMessagesLoss }, {
-      onSuccess: () => setDraft(undefined),
+      onSuccess: () => saved(current),
       onSettled: () => setToSave(undefined),
     })
   const save = () => {

@@ -32,6 +32,10 @@ export function useSettingsDraft(stored: JsonObject) {
      */
     invalid,
     setDraft,
+    /**
+     * Drops the changes once `sent` is saved, unless more were made meanwhile.
+     */
+    saved: (sent: JsonObject) => setDraft((latest) => (latest === sent ? undefined : latest)),
     discard: () => {
       setDraft(undefined)
       setInvalid([])

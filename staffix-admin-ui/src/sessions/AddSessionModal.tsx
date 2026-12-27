@@ -114,7 +114,7 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
       ) : !schema.data || stores.isPending ? (
         <Skeleton active />
       ) : (
-        <>
+        <div inert={add.isPending}>
           <Form layout="vertical" component="div">
             <StoreSelect label="Session settings store" stores={stores.data ?? []} value={store} onChange={setStore} />
             <Form.Item label="Start from" extra="Copies an acceptor session's settings; change at least its name.">
@@ -146,7 +146,7 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
               allowedCertificates: () => <>Configured in the engine's session files.</>,
             }}
           />
-        </>
+        </div>
       )}
     </Modal>
   )

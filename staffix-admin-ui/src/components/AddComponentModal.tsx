@@ -54,7 +54,7 @@ export function AddComponentModal({ engineId, kind, title, stores, onClose }: Pr
     <Modal title={`${title}: add to ${engineId}`} open onCancel={onClose} onOk={save} okText="Add" width={900}
            okButtonProps={{ loading: add.isPending, disabled: !store || !schema }}>
       {!types.data ? (types.error ? <Alert type="error" title={types.error.message} /> : <Skeleton active />) : (
-        <Flex vertical gap={12}>
+        <Flex vertical gap={12} inert={add.isPending}>
           <Form layout="vertical" component="div">
             <Form.Item label="Type" required extra="Those in the engine's jars; one that does not describe its settings cannot be added here.">
               <Select

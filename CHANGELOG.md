@@ -49,6 +49,7 @@ could mean.
   it above.
 - **The Metrics and Logs pages stay on the engine they opened on.** They moved to another one when it announced itself and came
   first in the list.
+- **What you type while a session's settings are being saved is kept.** The end of the save used to discard it.
 - **A list or map with a default can be left empty**, such as the codes announced for cancel on disconnect. Emptying it brought
   the default back. A "None" box now tells the two apart.
 
