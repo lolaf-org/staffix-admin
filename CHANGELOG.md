@@ -49,6 +49,8 @@ could mean.
   it above.
 - **The Metrics and Logs pages stay on the engine they opened on.** They moved to another one when it announced itself and came
   first in the list.
+- **A list or map with a default can be left empty**, such as the codes announced for cancel on disconnect. Emptying it brought
+  the default back. A "None" box now tells the two apart.
 
 ## [0.9.1] - 2026-12-06
 

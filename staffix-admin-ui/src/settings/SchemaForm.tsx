@@ -25,6 +25,7 @@ import { MapEditor } from './MapEditor'
 import { problemOf } from './problems'
 import {
   editableProperties,
+  emptyOf,
   isCode,
   isStructured,
   itemsOf,
@@ -218,8 +219,10 @@ const HOLDING_PLACEHOLDERS_AS_TEXT: FieldKind[] = ['string', 'list', 'map']
 function FieldEditor({ unlabelled, ...props }: EditorProps & { unlabelled?: boolean }) {
   const { node, root, value, onChange } = props
   const kind = kindOf(node, root)
-  const typed = <TypedEditor {...props} value={value ?? undefined} />
-  const editor = node['x-staffix-nullable'] ? <OrNone value={value} onChange={onChange}>{typed}</OrNone> : typed
+  const empty = emptyOf(node)
+  const typed = <TypedEditor {...props} value={value ?? undefined} onChange={(next) => onChange(next ?? empty)} />
+  const none = node['x-staffix-nullable'] ? null : empty
+  const editor = none === undefined ? typed : <OrNone value={value} none={none} onChange={onChange}>{typed}</OrNone>
   return HOLDING_PLACEHOLDERS_AS_TEXT.includes(kind) ? editor : <OrPlaceholder value={value} onChange={onChange} unlabelled={unlabelled}>{editor}</OrPlaceholder>
 }
 

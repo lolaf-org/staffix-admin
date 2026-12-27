@@ -19,7 +19,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
 import { DURATION_UNITS, durationIn, type DurationUnit, formatDuration, parseDuration } from './duration'
-import type { JsonValue } from './json'
+import { sameJson, type JsonValue } from './json'
 import { SECRET_MASK, codeName, isCode, isPlaceholder, type Choice } from './schema'
 
 dayjs.extend(customParseFormat)
@@ -102,13 +102,14 @@ export function OrPlaceholder({ value, onChange, unlabelled, children }: OrPlace
 }
 
 /**
- * For a setting whose null means something of its own, such as not waiting; left out, it has its default.
+ * For a setting whose null, or whose empty list or map, means something of its own, such as not waiting; left out, it has
+ * its default.
  */
-export function OrNone({ value, onChange, children }: OrNoneProps) {
+export function OrNone({ value, none = null, onChange, children }: OrNoneProps & { none?: JsonValue }) {
   return (
     <Flex gap={8} align="center">
       <div style={{ flex: '1 1 0', minWidth: 0 }}>{value === null ? <Input disabled value="None" /> : children}</div>
-      <Checkbox checked={value === null} onChange={(event) => onChange(event.target.checked ? null : undefined)}>
+      <Checkbox checked={sameJson(value, none)} onChange={(event) => onChange(event.target.checked ? none : undefined)}>
         None
       </Checkbox>
     </Flex>

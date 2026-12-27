@@ -141,6 +141,15 @@ export function kindOf(node: JsonSchema, root: JsonSchema): FieldKind {
 }
 
 /**
+ * The empty list or map, for a setting that has entries by default: left out, it would have those.
+ */
+export function emptyOf(node: JsonSchema): JsonValue | undefined {
+  const hasEntries = isObject(node.default as JsonValue) || Array.isArray(node.default)
+  if (!hasEntries || Object.keys(node.default as object).length === 0 || node.minItems) return undefined
+  return Array.isArray(node.default) ? [] : {}
+}
+
+/**
  * The simple name of the class of object a setting, or each of its items, names: `Consumer<MeterRegistry>`.
  */
 export function referencedType(node: JsonSchema): string {
