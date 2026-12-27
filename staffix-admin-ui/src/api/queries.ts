@@ -374,8 +374,14 @@ export function useApplicationSettings(ref: SessionRef | undefined) {
   })
 }
 
-export function fetchSessionSettings(ref: SessionRef) {
-  return call(api.GET('/api/engines/{engineId}/groups/{group}/sessions/{sessionId}/settings', sessionPath(ref)))
+/**
+ * Reads a session's settings once, to start another from. What to do with them goes to `mutate`, which forgets it when another
+ * session is asked for before the answer.
+ */
+export function useSettingsToCopy() {
+  return useMutation({
+    mutationFn: (ref: SessionRef) => call(api.GET('/api/engines/{engineId}/groups/{group}/sessions/{sessionId}/settings', sessionPath(ref))),
+  })
 }
 
 /**

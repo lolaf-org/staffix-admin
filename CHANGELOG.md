@@ -50,6 +50,8 @@ could mean.
 - **The Metrics and Logs pages stay on the engine they opened on.** They moved to another one when it announced itself and came
   first in the list.
 - **What you type while a session's settings are being saved is kept.** The end of the save used to discard it.
+- **"Start from", when adding a session, says why it could not read the session chosen**, where it left the form as it was.
+  Choosing two sessions quickly could also fill the form with the settings of the first.
 - **A list or map with a default can be left empty**, such as the codes announced for cancel on disconnect. Emptying it brought
   the default back. A "None" box now tells the two apart.
 

@@ -17,13 +17,13 @@ import { Alert, Flex, Form, Modal, Select, Skeleton } from 'antd'
 import { useEffect, useState } from 'react'
 import type { Schemas } from '../api/client'
 import {
-  fetchSessionSettings,
   useAddSession,
   useApplicationSettings,
   useHaPairs,
   useSessionComponents,
   useSessionSettingsSchema,
   useSessionSettingsStores,
+  useSettingsToCopy,
   type SessionRef,
 } from '../api/queries'
 import { pairOf, REPLICATED_CHANGE_HINT } from '../ha/pairs'
@@ -55,6 +55,7 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
   const schema = useSessionSettingsSchema(engineId)
   const stores = useSessionSettingsStores(engineId)
   const add = useAddSession(engineId)
+  const copy = useSettingsToCopy()
   const pairs = useHaPairs()
   const [store, setStore] = useState<string>()
   const [source, setSource] = useState<SessionRef>()
@@ -69,17 +70,20 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
       setSource(undefined)
       setSecretsDropped(false)
       add.reset()
+      copy.reset()
       setStore(preferredStore(stores.data ?? []))
     }
   }, [open, stores.data])
 
-  const startFrom = async (ref: SessionRef | undefined) => {
+  const startFrom = (ref: SessionRef | undefined) => {
+    discard()
     setSource(ref)
-    if (!ref) {
-      setDraft(NEW_ACCEPTOR)
-      return
-    }
-    const settings = (await fetchSessionSettings(ref)) as JsonObject
+    setSecretsDropped(false)
+    if (ref) copy.mutate(ref, { onSuccess: (settings) => fillWith(settings as JsonObject), onError: () => setSource(undefined) })
+    else copy.reset()
+  }
+
+  const fillWith = (settings: JsonObject) => {
     const application = { ...((settings.fixApplicationSessionSettings as JsonObject | undefined) ?? {}) }
     const secrets = Object.keys(application).filter((id) => application[id] === SECRET_MASK)
     secrets.forEach((id) => delete application[id])
@@ -105,7 +109,7 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
       onCancel={onClose}
       onOk={save}
       okText="Add"
-      okButtonProps={{ loading: add.isPending, disabled: !store }}
+      okButtonProps={{ loading: add.isPending, disabled: !store || copy.isPending }}
       width={900}
       destroyOnHidden
     >
@@ -127,12 +131,13 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
               />
             </Form.Item>
           </Form>
+          {copy.isError && <Alert type="error" title={`Cannot start from ${copy.variables.group}.${copy.variables.sessionId}: ${copy.error.message}`} style={{ marginBottom: 12 }} />}
           {pairOf(pairs.data ?? [], engineId) && <Alert type="info" title={REPLICATED_CHANGE_HINT} style={{ marginBottom: 12 }} />}
           {secretsDropped && <Alert type="info" title="Secret application settings are not copied: type them again." style={{ marginBottom: 12 }} />}
           <Flex vertical gap={12} style={{ marginBottom: 12 }}>
             <ChangeProblems invalid={invalid} error={add.error} />
           </Flex>
-          <SchemaForm
+          {copy.isPending ? <Skeleton active /> : <SchemaForm
             schema={schema.data as JsonSchema}
             value={current}
             onChange={setDraft}
@@ -145,7 +150,7 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
               ),
               allowedCertificates: () => <>Configured in the engine's session files.</>,
             }}
-          />
+          />}
         </div>
       )}
     </Modal>
