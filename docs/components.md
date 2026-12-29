@@ -42,7 +42,7 @@ running engine. The other kinds are set when it is built.
 - A setting naming an object of the engine's application, such as a data source, offers those the application
   registers, with [the description it gives them](https://staffix.lolaf.org/getting-started/#objects-of-your-application). One
   registered for other components only is not offered, and the engine refuses it. With none to offer, the setting says so, and
-  how the application can provide one. Any setting can hold a placeholder such as `${env:NAME}`, with the
+  how the application can provide one. Any setting can hold a placeholder such as `${env:NAME}` or `${sysprop:NAME}`, with the
   [same rules](sessions.md#settings-tab) as in a session's settings.
 - A stored secret stays hidden, and is kept unless another is typed. Inside a list, such as the loggers of a demux
   logger, it must be typed again at each change.

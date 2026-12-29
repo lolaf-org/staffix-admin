@@ -76,7 +76,7 @@ session's id always restarts it.
   [off it](https://staffix.lolaf.org/stores-and-loggers/#taking-io-off-the-session-thread).
 - Application settings the session's application declares are listed with their descriptions. A secret one is typed
   blind, and left empty keeps its value; the bin beside it removes the value. Certificates stay as the engine's files configure them.
-- Any setting can be read from elsewhere through a placeholder such as `${env:NAME}`: type it in a text field, or
+- Any setting can be read from elsewhere through a placeholder such as `${env:NAME}` or `${sysprop:NAME}`: type it in a text field, or
   point at a field of another type and use the "Use a placeholder" button that shows above it. The field then shows the
   placeholder, not the value it resolves to. Replace it by another placeholder or by a plain value, or clear it to go
   back to the default: the form then warns that the setting no longer follows the environment variable or property. A

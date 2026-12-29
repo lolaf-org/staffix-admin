@@ -86,7 +86,7 @@ export function OrPlaceholder({ value, onChange, unlabelled, children }: OrPlace
       onBlur={() => setFocused(false)}
     >
       <div style={{ flex: '1 1 0', minWidth: 0 }}>{children}</div>
-      <Tooltip title="Read it from elsewhere, such as ${env:NAME}">
+      <Tooltip title="Read it from elsewhere, such as ${env:SAMPLE_VAR} or ${sysprop:SAMPLE_SYS_PROP}">
         <Button
           type="link"
           size="small"
