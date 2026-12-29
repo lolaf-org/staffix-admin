@@ -354,7 +354,8 @@ final class SandboxEngine {
                         .replicationMode(session.replicationMode())
                         .syncAckLatencyEnabled(true)
                         .build())
-                .resetSeqNumOnLogon(session.resetSeqNumOnLogon());
+                // unset rather than false, which would refuse a reset asked from the console on the other side
+                .resetSeqNumOnLogon(session.resetSeqNumOnLogon() ? Boolean.TRUE : null);
         session.application().getRequiredFixSessionSettings().forEach(setting -> settings.fixApplicationSessionSetting(setting, APPLICATION_SETTING_VALUE));
         if (session.windowClosed()) {
             settings.sessionScheduleSettings(openOnlyTheFirstMinuteOfToday());

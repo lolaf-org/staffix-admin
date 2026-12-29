@@ -155,7 +155,7 @@ the leader listens, so they log on to whichever leads.
 | `alpha-bank.market-data`, the others | none: `market-data` resets its sequence numbers on logon instead |
 
 The replicated sessions and `alpha-bank`'s side of them keep their sequence numbers across logons, so a failover shows
-what it does to them.
+what it does to them. They accept a reset asked from the console.
 
 ```shell
 cd staffix-admin-sandbox
