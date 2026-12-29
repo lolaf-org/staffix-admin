@@ -13,29 +13,30 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Alert, Form, Modal, Select, Skeleton, Tag } from 'antd'
+import { Alert, Flex, Form, Modal, Select, Skeleton } from 'antd'
 import { useEffect, useState } from 'react'
-import { ApiError, type Schemas } from '../api/client'
+import type { Schemas } from '../api/client'
 import {
-  fetchSessionSettings,
   useAddSession,
   useApplicationSettings,
   useHaPairs,
   useSessionComponents,
   useSessionSettingsSchema,
   useSessionSettingsStores,
+  useSettingsToCopy,
   type SessionRef,
 } from '../api/queries'
 import { pairOf, REPLICATED_CHANGE_HINT } from '../ha/pairs'
 import { ApplicationSettingsEditor } from '../settings/ApplicationSettingsEditor'
+import { ChangeProblems } from '../settings/ChangeProblems'
 import { SchemaForm } from '../settings/SchemaForm'
-import { problems, SECRET_MASK, withConstants, type JsonObject, type JsonSchema } from '../settings/schema'
+import type { JsonObject } from '../settings/json'
+import { SECRET_MASK, type JsonSchema } from '../settings/schema'
+import { preferredStore, StoreSelect } from '../settings/StoreSelect'
+import { useSettingsDraft } from '../settings/useSettingsDraft'
 import { sessionComponentOverrides } from './sessionComponentFields'
 
-/**
- * `fixTSession` is a primitive, so never unset, but staffix's schema before 0.9.3 gives it no default to say so.
- */
-const NEW_ACCEPTOR: JsonObject = { fixSessionType: 'ACCEPTOR', fixSessionId: { fixTSession: false } }
+const NEW_ACCEPTOR: JsonObject = { fixSessionType: 'ACCEPTOR', fixSessionId: {} }
 
 interface Props {
   engineId: string
@@ -54,33 +55,35 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
   const schema = useSessionSettingsSchema(engineId)
   const stores = useSessionSettingsStores(engineId)
   const add = useAddSession(engineId)
+  const copy = useSettingsToCopy()
   const pairs = useHaPairs()
   const [store, setStore] = useState<string>()
   const [source, setSource] = useState<SessionRef>()
   const declared = useApplicationSettings(source)
   const components = useSessionComponents(engineId)
-  const [draft, setDraft] = useState<JsonObject>(NEW_ACCEPTOR)
+  const { current, invalid, setDraft, discard, check } = useSettingsDraft(NEW_ACCEPTOR)
   const [secretsDropped, setSecretsDropped] = useState(false)
-  const [invalid, setInvalid] = useState<string[]>([])
 
   useEffect(() => {
     if (open) {
-      setDraft(NEW_ACCEPTOR)
+      discard()
       setSource(undefined)
       setSecretsDropped(false)
-      setInvalid([])
       add.reset()
-      setStore(stores.data?.find((s) => s.persistent)?.instanceId ?? stores.data?.[0]?.instanceId)
+      copy.reset()
+      setStore(preferredStore(stores.data ?? []))
     }
   }, [open, stores.data])
 
-  const startFrom = async (ref: SessionRef | undefined) => {
+  const startFrom = (ref: SessionRef | undefined) => {
+    discard()
     setSource(ref)
-    if (!ref) {
-      setDraft(NEW_ACCEPTOR)
-      return
-    }
-    const settings = (await fetchSessionSettings(ref)) as JsonObject
+    setSecretsDropped(false)
+    if (ref) copy.mutate(ref, { onSuccess: (settings) => fillWith(settings as JsonObject), onError: () => setSource(undefined) })
+    else copy.reset()
+  }
+
+  const fillWith = (settings: JsonObject) => {
     const application = { ...((settings.fixApplicationSessionSettings as JsonObject | undefined) ?? {}) }
     const secrets = Object.keys(application).filter((id) => application[id] === SECRET_MASK)
     secrets.forEach((id) => delete application[id])
@@ -89,10 +92,8 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
   }
 
   const save = () => {
-    const settings = withConstants(schema.data as JsonSchema, draft)
-    const found = problems(schema.data as JsonSchema, settings)
-    setInvalid(found)
-    if (found.length === 0 && store) {
+    const settings = check(schema.data as JsonSchema)
+    if (settings && store) {
       add.mutate({ store, settings }, { onSuccess: onClose })
     }
   }
@@ -101,34 +102,29 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
     group.sessions.filter((session) => session.type === 'ACCEPTOR').map((session) => ({ group: group.group, sessionId: session.id })),
   )
 
+  // closed meanwhile, the dialog could not show why the engine refused
+  const closeUnlessAdding = () => { if (!add.isPending) onClose() }
+
   return (
     <Modal
       title={`New acceptor session on ${engineId}`}
       open={open}
-      onCancel={onClose}
+      onCancel={closeUnlessAdding}
       onOk={save}
       okText="Add"
-      okButtonProps={{ loading: add.isPending, disabled: !store }}
+      okButtonProps={{ loading: add.isPending, disabled: !store || copy.isPending }}
+      cancelButtonProps={{ disabled: add.isPending }}
       width={900}
       destroyOnHidden
     >
-      {schema.isPending || stores.isPending ? (
-        <Skeleton active />
-      ) : schema.isError ? (
+      {schema.error && !schema.data ? (
         <Alert type="error" title={schema.error.message} />
+      ) : !schema.data || stores.isPending ? (
+        <Skeleton active />
       ) : (
-        <>
+        <div inert={add.isPending}>
           <Form layout="vertical" component="div">
-            <Form.Item label="Session settings store" required>
-              <Select
-                value={store}
-                onChange={setStore}
-                options={stores.data?.map((s) => ({
-                  value: s.instanceId,
-                  label: <>{s.instanceId} {!s.persistent && <Tag>kept in memory, lost on restart</Tag>}</>,
-                }))}
-              />
-            </Form.Item>
+            <StoreSelect label="Session settings store" stores={stores.data ?? []} value={store} onChange={setStore} />
             <Form.Item label="Start from" extra="Copies an acceptor session's settings; change at least its name.">
               <Select
                 allowClear
@@ -139,31 +135,27 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
               />
             </Form.Item>
           </Form>
+          {copy.isError && <Alert type="error" title={`Cannot start from ${copy.variables.group}.${copy.variables.sessionId}: ${copy.error.message}`} style={{ marginBottom: 12 }} />}
           {pairOf(pairs.data ?? [], engineId) && <Alert type="info" title={REPLICATED_CHANGE_HINT} style={{ marginBottom: 12 }} />}
           {secretsDropped && <Alert type="info" title="Secret application settings are not copied: type them again." style={{ marginBottom: 12 }} />}
-          {invalid.length > 0 && <Alert type="error" title="Fix these fields first" description={invalid.join(', ')} style={{ marginBottom: 12 }} />}
-          {add.error && (
-            <Alert
-              type="error"
-              title={add.error.message}
-              description={add.error instanceof ApiError && add.error.problems.length > 0 ? add.error.problems.join(', ') : undefined}
-              style={{ marginBottom: 12 }}
-            />
-          )}
-          <SchemaForm
+          <Flex vertical gap={12} style={{ marginBottom: 12 }}>
+            <ChangeProblems invalid={invalid} error={add.error} />
+          </Flex>
+          {copy.isPending ? <Skeleton active /> : <SchemaForm
             schema={schema.data as JsonSchema}
-            value={draft}
+            value={current}
             onChange={setDraft}
+            firstSection="fixSessionId"
             readOnly={['fixSessionType']}
             overrides={{
-              ...sessionComponentOverrides(components.data, draft),
+              ...sessionComponentOverrides(components.data, current),
               fixApplicationSessionSettings: ({ value, onChange }) => (
                 <ApplicationSettingsEditor value={value} onChange={onChange} declared={source ? (declared.data ?? []) : []} />
               ),
               allowedCertificates: () => <>Configured in the engine's session files.</>,
             }}
-          />
-        </>
+          />}
+        </div>
       )}
     </Modal>
   )

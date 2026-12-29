@@ -16,35 +16,44 @@
 package org.lolaf.staffix.admin.simulator;
 
 import org.jspecify.annotations.Nullable;
+import org.lolaf.staffix.admin.http.HttpAdminApiSettings;
 import org.lolaf.staffix.api.ComponentProbeScope;
 import org.lolaf.staffix.api.FixInitiatorTarget;
 import org.lolaf.staffix.api.InstanceProvider;
+import org.lolaf.staffix.api.ObjectRef;
 import org.lolaf.staffix.api.admin.AdminApi;
 import org.lolaf.staffix.api.admin.FixAcceptorSessions;
 import org.lolaf.staffix.api.admin.FixInitiatorTargets;
 import org.lolaf.staffix.api.admin.FixSessionComponents;
+import org.lolaf.staffix.api.alerting.FixAlertsPublisherSettings;
 import org.lolaf.staffix.api.alerting.ProbeDefinition;
 import org.lolaf.staffix.api.alerting.ProbeId;
 import org.lolaf.staffix.api.alerting.ProbeScope;
 import org.lolaf.staffix.api.alerting.ProbeState;
 import org.lolaf.staffix.api.alerting.ProbesListener;
 import org.lolaf.staffix.api.alerting.ScopedProbeState;
+import org.lolaf.staffix.api.components.ComponentDefinition;
+import org.lolaf.staffix.api.components.EngineComponent;
 import org.lolaf.staffix.api.ha.HaAdmin;
 import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
 import org.lolaf.staffix.api.monitoring.FixMeterDescriptor;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringContext;
+import org.lolaf.staffix.api.session.ConfigValueResolver;
 import org.lolaf.staffix.api.session.FixSession;
 import org.lolaf.staffix.api.session.FixSession.FixSessionType;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionProbeScope;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
+import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
+import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.net.InetSocketAddress;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,22 +76,25 @@ final class SimulatedEngine implements AdminApi {
 
     private final String engineId;
     private final List<SimulatedConnection> connections;
-    private final List<FixMessagesLoggerSettings> loggers;
-    private final List<FixSessionsPluginSettings<?>> plugins;
+    private final SimulatedComponents components;
     private final SimulatedMonitoring monitoring;
     private final Map<SimulatedConnection, SimulatedProbes> probes = new LinkedHashMap<>();
     private final List<ProbesListener> probesListeners = new CopyOnWriteArrayList<>();
     private long ticks;
     @Nullable
     private SimulatedHaPair.Node ha;
+    @Nullable
+    private HttpAdminApiSettings adminApi;
     private boolean standby;
 
     SimulatedEngine(String engineId, List<SimulatedConnection> connections, List<FixMessagesLoggerSettings> loggers,
                     List<FixSessionsPluginSettings<?>> plugins) {
         this.engineId = engineId;
         this.connections = new ArrayList<>(connections);
-        this.loggers = List.copyOf(loggers);
-        this.plugins = List.copyOf(plugins);
+        List<InstanceProvider<?>> declared = new ArrayList<>(loggers);
+        declared.addAll(plugins);
+        declared.add(FileMessageStoreSettings.builder().storageDirectoryPath("data/" + engineId + "/store").build());
+        this.components = new SimulatedComponents(declared, SimulationScenario.OBJECTS);
         this.monitoring = new SimulatedMonitoring(engineId, plugins);
     }
 
@@ -123,7 +135,7 @@ final class SimulatedEngine implements AdminApi {
     }
 
     /**
-     * A standby holds its sessions down without a Logout, and takes them up when it leads.
+     * A standby runs no session: it lists only their settings, and takes them up when it leads.
      */
     synchronized void setLeading(boolean leading) {
         standby = !leading;
@@ -242,11 +254,13 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized long getIncomingSeqNum(FixSessionId fixSessionId) {
+        requireLeading();
         return running(fixSessionId).incomingSeqNum;
     }
 
     @Override
     public synchronized long getOutgoingSeqNum(FixSessionId fixSessionId) {
+        requireLeading();
         return running(fixSessionId).outgoingSeqNum;
     }
 
@@ -286,6 +300,12 @@ final class SimulatedEngine implements AdminApi {
     public boolean isFixSessionsSettingsStorePersistent(String instanceId) {
         requireKnownStore(instanceId);
         return false;
+    }
+
+    @Override
+    public List<ConfigValueResolver> getFixSessionsSettingsStoreConfigValueResolvers(String instanceId) {
+        requireKnownStore(instanceId);
+        return List.of();
     }
 
     private static void requireKnownStore(String instanceId) {
@@ -362,24 +382,117 @@ final class SimulatedEngine implements AdminApi {
 
     @Override
     public synchronized List<FixSession> getManagedFixSessions() {
+        if (standby) {
+            return List.of();
+        }
         return runningConfigs().stream()
                 .map(session -> SimulatedFixSession.of(session, this, () -> monitoring.context(session, this)))
                 .toList();
     }
 
     @Override
-    public List<FixMessagesLoggerSettings> getFixMessagesLoggersSettings() {
-        return loggers;
+    public synchronized List<InstanceProvider<?>> getComponentsSettings() {
+        List<InstanceProvider<?>> settings = getChangeableComponents().stream().map(EngineComponent::getSettings)
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (adminApi != null) {
+            settings.add(adminApi);
+        }
+        if (ha != null) {
+            settings.add(ha.settings());
+        }
+        return settings;
     }
 
     @Override
-    public List<FixSessionsPluginSettings<?>> getFixSessionsPluginsSettings() {
-        return plugins;
+    public List<EngineComponent> getChangeableComponents() {
+        return components.all();
+    }
+
+    @Override
+    public synchronized List<FixSessionId> getSessionsUsing(ComponentDefinition component) {
+        return connections.stream()
+                .map(connection -> connection.main().storedSettings())
+                .filter(settings -> SimulatedComponents.chooses(settings, component.getSettings()))
+                .map(FixSessionSettings::getFixSessionId)
+                .sorted(Comparator.comparing(FixSessionId::getQualifiedName))
+                .toList();
+    }
+
+    @Override
+    public boolean isUsedByHighAvailability(ComponentDefinition component) {
+        return false;
+    }
+
+    @Override
+    public List<String> getComponentsStoresInstanceIds() {
+        return List.of(SimulatedComponents.STORE);
+    }
+
+    @Override
+    public boolean isComponentsStorePersistent(String instanceId) {
+        requireKnownComponentsStore(instanceId);
+        return false;
+    }
+
+    @Override
+    public List<ConfigValueResolver> getComponentsStoreConfigValueResolvers(String instanceId) {
+        requireKnownComponentsStore(instanceId);
+        return List.of();
+    }
+
+    private void requireKnownComponentsStore(String instanceId) {
+        if (!SimulatedComponents.STORE.equals(instanceId)) {
+            throw new IllegalArgumentException("No components store '" + instanceId + "' within " + getComponentsStoresInstanceIds());
+        }
+    }
+
+    @Override
+    public synchronized void addComponent(String componentsStoreInstanceId, ComponentDefinition component) {
+        requireKnownComponentsStore(componentsStoreInstanceId);
+        components.add(component, storedSettings());
+        applyChangeOf(component, false);
+    }
+
+    @Override
+    public synchronized void replaceComponent(ComponentDefinition component, boolean restartLiveSessions, boolean acceptMessagesLoss) {
+        components.replace(component, acceptMessagesLoss, standby, storedSettings());
+        applyChangeOf(component, restartLiveSessions);
+    }
+
+    @Override
+    public synchronized void removeComponent(ComponentDefinition component) {
+        components.remove(component, storedSettings(), getManagedFixSessionsSettings());
+        monitoring.use(plugins());
+    }
+
+    private List<FixSessionSettings> storedSettings() {
+        return connections.stream().map(connection -> connection.main().storedSettings()).toList();
+    }
+
+    private void applyChangeOf(ComponentDefinition component, boolean restart) {
+        monitoring.use(plugins());
+        connections.stream()
+                .filter(connection -> SimulatedComponents.chooses(connection.main().storedSettings(), component.getSettings()))
+                .forEach(connection -> connection.configs.forEach(config -> config.rebuild(restart)));
+    }
+
+    private List<FixSessionsPluginSettings<?>> plugins() {
+        return components.settingsOf(FixSessionsPluginSettings.class).<FixSessionsPluginSettings<?>>map(plugin -> plugin).toList();
+    }
+
+    /**
+     * The admin API this engine is served through, for it to list among its components.
+     */
+    synchronized void servedBy(HttpAdminApiSettings settings) {
+        adminApi = settings;
     }
 
     @Override
     public synchronized List<FixMeterDescriptor> getFixSessionMeters(FixSessionId fixSessionId) {
         SimulatedSession session = running(fixSessionId);
+        if (standby) {
+            return List.of();
+        }
         return monitoring.context(session, this).map(FixSessionsMonitoringContext::getMeterDescriptors).orElse(List.of());
     }
 
@@ -446,26 +559,33 @@ final class SimulatedEngine implements AdminApi {
 
     private SimulatedConnection connectionRunning(ProbeScope scope) {
         return connections.stream()
-                .filter(connection -> FixSessionProbeScope.of(connection.running().fixSessionId()).equals(scope))
+                .filter(connection -> !standby && FixSessionProbeScope.of(connection.running().fixSessionId()).equals(scope))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("The engine evaluates no probes of " + scope));
     }
 
     @Override
+    public List<ObjectRef<?>> getObjectRefs(Class<?> type, Class<?> settingsClass) {
+        return SimulationScenario.OBJECTS.getRefs(type, settingsClass);
+    }
+
+    @Override
     public FixSessionComponents getFixSessionComponents() {
-        FixSessionComponents.FixSessionComponentsBuilder components = FixSessionComponents.builder()
+        FixSessionComponents.FixSessionComponentsBuilder names = FixSessionComponents.builder()
                 .applicationFactory(FixSessionComponents.ApplicationFactory.builder()
                         .instanceId(InstanceProvider.DEFAULT_INSTANCE_ID)
                         .applicationId(InstanceProvider.DEFAULT_INSTANCE_ID)
                         .applicationId("drop-copy")
                         .build())
-                .messagesStore(InstanceProvider.DEFAULT_INSTANCE_ID);
-        loggers.forEach(logger -> components.messagesLogger(logger.getInstanceId()));
-        plugins.forEach(plugin -> components.sessionsPlugin(FixSessionComponents.SessionsPlugin.builder()
+                .messagesPipeline(InstanceProvider.DEFAULT_INSTANCE_ID);
+        components.settingsOf(FixMessagesStoreSettings.class).forEach(store -> names.messagesStore(store.getInstanceId()));
+        components.settingsOf(FixMessagesLoggerSettings.class).forEach(logger -> names.messagesLogger(logger.getInstanceId()));
+        components.settingsOf(FixAlertsPublisherSettings.class).forEach(publisher -> names.alertsPublisher(publisher.getInstanceId()));
+        plugins().forEach(plugin -> names.sessionsPlugin(FixSessionComponents.SessionsPlugin.builder()
                 .instanceId(plugin.getInstanceId())
                 .pluginTypes(plugin.getPluginTypes())
                 .build()));
-        return components.build();
+        return names.build();
     }
 
     @Override
@@ -474,6 +594,7 @@ final class SimulatedEngine implements AdminApi {
                 .filter(c -> c.type == FixSessionType.INITIATOR && c.hasConfig(fixSessionId))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("No initiator targets FIX session " + fixSessionId));
+        requireLeading();
         connection.switchTo(fixSessionId);
     }
 

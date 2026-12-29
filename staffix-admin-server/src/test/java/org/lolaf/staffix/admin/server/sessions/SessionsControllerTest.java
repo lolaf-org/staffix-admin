@@ -208,6 +208,16 @@ class SessionsControllerTest {
     }
 
     @Test
+    void anUpdateOfASessionThatCannotBeReadIsAuditedToo() throws Exception {
+        mockMvc.perform(put("/api/engines/london-prod/groups/fund-beta/sessions/unknown/settings").with(csrf()).param("restart", "false")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"testingMode\": true}"))
+                .andExpect(status().isNotFound());
+
+        verify(auditSink).record(argThat(entry -> entry.getOperation().equals("update settings")
+                && AuditOutcome.FAILED.equals(entry.getOutcome()) && "unknown".equals(entry.getSessionId())));
+    }
+
+    @Test
     void anUpdateMustSayWhetherToRestartTheLiveSession() throws Exception {
         String fundBeta = "/api/engines/london-prod/groups/fund-beta/sessions/trading/settings";
         String before = mockMvc.perform(get(fundBeta)).andReturn().getResponse().getContentAsString();
@@ -252,6 +262,8 @@ class SessionsControllerTest {
                 .andExpect(jsonPath("$.applicationFactories[0].applicationIds[0]").value("default"))
                 .andExpect(jsonPath("$.messagesStores[0]").value("default"))
                 .andExpect(jsonPath("$.messagesLoggers").isNotEmpty())
+                .andExpect(jsonPath("$.messagesPipelines[0]").value("default"))
+                .andExpect(jsonPath("$.alertsPublishers[0]").value("default"))
                 .andExpect(jsonPath("$.sessionsPlugins[0].pluginTypes[0]").value("org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager"));
     }
 

@@ -44,7 +44,7 @@ public final class SimulatorApplication {
         String consoleUrl = System.getProperty("consoleUrl", "http://localhost:8080");
         List<SimulatedEngine> engines = SimulationScenario.engines();
         List<AdminApiExporter> exporters = engines.stream().map(engine -> {
-            AdminApiExporter exporter = HttpAdminApiSettings.builder()
+            HttpAdminApiSettings adminApi = HttpAdminApiSettings.builder()
                     .port(Integer.getInteger("adminApiPort", 8687))
                     .announcement(HttpAdminApiSettings.AnnouncementSettings.builder()
                             .url(consoleUrl)
@@ -52,8 +52,9 @@ public final class SimulatorApplication {
                             .password(System.getProperty("consolePassword", "engine"))
                             .interval(Duration.ofSeconds(10))
                             .build())
-                    .build()
-                    .instance();
+                    .build();
+            engine.servedBy(adminApi);
+            AdminApiExporter exporter = adminApi.instance();
             exporter.export(engine);
             return exporter;
         }).toList();

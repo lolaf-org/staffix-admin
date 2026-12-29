@@ -33,7 +33,7 @@ import java.util.List;
  * The probes of an engine component, such as {@code ha}, which belong to no session.
  */
 @RestController
-@RequestMapping("/api/engines/{engineId}/components/{component}/probes")
+@RequestMapping("/api/engines/{engineId}/engine/{component}/probes")
 @RequiredArgsConstructor
 public class ComponentAlertsController {
 
@@ -52,10 +52,6 @@ public class ComponentAlertsController {
     @PostMapping("/{probe}/clear")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void clearAlert(@PathVariable String engineId, @PathVariable String component, @PathVariable String probe) {
-        String operation = "clear alert " + probe + " of " + component;
-        auditLog.record(engineId, operation, () -> {
-            gateway.clearComponentAlert(engineId, component, probe);
-            return operation;
-        }, done -> done);
+        auditLog.record(engineId, "clear alert " + probe + " of " + component, () -> gateway.clearComponentAlert(engineId, component, probe));
     }
 }

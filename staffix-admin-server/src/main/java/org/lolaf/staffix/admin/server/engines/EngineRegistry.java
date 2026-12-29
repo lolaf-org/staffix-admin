@@ -25,6 +25,7 @@ import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -36,7 +37,14 @@ import java.util.concurrent.ConcurrentHashMap;
 @RequiredArgsConstructor
 public class EngineRegistry {
 
+    /**
+     * The oldest staffix whose admin API this console can use. Raise it when the console needs something newer.
+     */
+    static final String MINIMUM_STAFFIX_VERSION = "0.9.3";
+    private static final StaffixVersion MINIMUM = StaffixVersion.parse(MINIMUM_STAFFIX_VERSION).orElseThrow();
+
     private final Map<String, RegisteredEngine> engines = new ConcurrentHashMap<>();
+    private final Map<String, String> tooOldVersions = new ConcurrentHashMap<>();
     private final AdminProperties properties;
     private final EngineProbe probe;
     private final Clock clock;
@@ -45,10 +53,15 @@ public class EngineRegistry {
      * A known engine announcing another URL or token must answer there with it, and, when it moved, no longer answer
      * at its current URL: any ENGINE user could otherwise point a live engine's operations at a server of their own.
      *
-     * @throws GatewayException if TLS is required and the engine announces a plain {@code http} URL, or the
-     *                          announcement would take over another engine
+     * @throws GatewayException if the engine runs a staffix too old for this console, TLS is required and it announces
+     *                          a plain {@code http} URL, or the announcement would take over another engine
      */
     public void announce(EngineAnnouncement announcement) {
+        Optional<StaffixVersion> version = StaffixVersion.parse(announcement.getStaffixVersion());
+        if (version.isPresent() && version.get().compareTo(MINIMUM) < 0) {
+            throw tooOld(announcement);
+        }
+        tooOldVersions.remove(announcement.getEngineId());
         if (properties.isRequireEngineTls() && !"https".equalsIgnoreCase(announcement.getBaseUrl().getScheme())) {
             log.warn("Engine {} refused: it announced {}, and staffix.admin.require-engine-tls is set",
                     announcement.getEngineId(), announcement.getBaseUrl());
@@ -68,7 +81,20 @@ public class EngineRegistry {
                 .build();
         if (engines.put(engine.getEngineId(), engine) == null) {
             log.info("Engine {} registered at {}", engine.getEngineId(), engine.getBaseUrl());
+            if (version.isEmpty()) {
+                log.warn("Engine {} announced no readable staffix version ({}): it may be older than {}, which this console needs",
+                        engine.getEngineId(), engine.getStaffixVersion(), MINIMUM_STAFFIX_VERSION);
+            }
         }
+    }
+
+    private GatewayException tooOld(EngineAnnouncement announcement) {
+        String engineId = announcement.getEngineId();
+        String version = announcement.getStaffixVersion();
+        if (!version.equals(tooOldVersions.put(engineId, version))) {
+            log.warn("Engine {} refused: it runs staffix {}, and this console needs {} or later", engineId, version, MINIMUM_STAFFIX_VERSION);
+        }
+        return GatewayException.engineTooOld(engineId, version, MINIMUM_STAFFIX_VERSION);
     }
 
     private void verifyChange(RegisteredEngine current, EngineAnnouncement announcement) {

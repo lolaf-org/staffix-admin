@@ -24,12 +24,12 @@ export const RESET_MODES: { mode: ResetMode; label: string; description: string;
   {
     mode: 'RESET_SEQUENCE_IN_SESSION',
     label: 'Reset in session',
-    description: 'Logon with ResetSeqNumFlag=Y over the live connection. The peer is told; the connection is kept.',
+    description: 'Logon with ResetSeqNumFlag=Y over the live connection. The peer is told; the connection is kept. The session must be logged in.',
   },
   {
     mode: 'LOGOUT_LOGON_RESET_NUM_FLAG',
     label: 'Logout, then logon with reset',
-    description: 'Drops the connection and logs back on with ResetSeqNumFlag=Y. The peer is told. Initiators only.',
+    description: 'Drops the connection and logs back on with ResetSeqNumFlag=Y; a session that is logged out resets on its next logon. The peer is told. Initiators only.',
     initiatorOnly: true,
   },
   {

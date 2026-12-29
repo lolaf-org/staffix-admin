@@ -249,7 +249,7 @@ function FollowerLine({ follower, name, tagged, behind }: { follower: Follower; 
     <Typography.Text type={stalled ? 'danger' : undefined} strong={stalled}>
       <Health ok={follower.connected && follower.inSync && !stalled} />
       Replicating to {name}: {state}
-      {follower.connected && follower.inSync && follower.catchUpNanos != null && follower.catchUpNanos >= 0 && <CatchUp nanos={follower.catchUpNanos} />}
+      {follower.connected && follower.inSync && follower.catchUpNanos >= 0 && <CatchUp nanos={follower.catchUpNanos} />}
       {follower.unsentBytes > 0 && `, ${Math.round(follower.unsentBytes / 1024)} KiB unsent`}
       {behind && `, ${behind}`}
       {follower.connected && <Encryption cipher={follower.cipher} />}

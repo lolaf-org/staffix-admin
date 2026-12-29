@@ -122,11 +122,9 @@ public class HaStatus {
         long appliedOffset;
         long lagNanos;
         /**
-         * How long the lane's last return to sync took, snapshots included; -1 before the first, null from an engine
-         * before staffix 0.9.2.
+         * How long the lane's last return to sync took, snapshots included; -1 before the first.
          */
-        @Nullable
-        Long catchUpNanos;
+        long catchUpNanos;
         /**
          * The cipher encrypting this lane; null in clear or while not connected.
          */

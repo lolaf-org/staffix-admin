@@ -37,8 +37,7 @@ export function OverviewPage() {
   const pairs = useHaPairs()
   const filters = useSessionFilters()
 
-  if (engines.isPending) return <Skeleton active />
-  if (engines.isError) return <Alert type="error" title={engines.error.message} />
+  if (!engines.data) return engines.isError ? <Alert type="error" title={engines.error.message} /> : <Skeleton active />
 
   const isSelected = (engineId: string) => filters.engines.length === 0 || filters.engines.includes(engineId)
   const cards = engines.data.flatMap((engine): { engine: Schemas['Engine']; pair?: HaPair }[] => {
@@ -50,6 +49,7 @@ export function OverviewPage() {
 
   return (
     <Flex vertical gap={16}>
+      {engines.isError && <Alert type="error" title={engines.error.message} />}
       <Flex wrap gap={8}>
         <Input.Search
           placeholder="Group, session, instance or comp id"

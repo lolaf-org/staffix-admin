@@ -10,7 +10,7 @@ own, such as an LDAP one.
 | Role | |
 |---|---|
 | `READER` | Sees everything |
-| `WRITER` | Also changes: session control, settings, sending messages, connectors (implies `READER`) |
+| `WRITER` | Also changes: session control, settings, sending messages, components, connectors, high availability, clearing alerts (implies `READER`) |
 | `ENGINE` | Only announces engines; cannot open the UI |
 
 Besides the login itself, the console serves without a login only its UI's files, the
@@ -46,8 +46,8 @@ The browser only ever talks to the console: engine URLs and tokens never reach i
 ## Audit trail
 
 Every state-changing action, and every refused one, is an audit entry: when, who, what, the outcome and why it failed,
-and the engine, group and session when it is a session's. It never holds a secret: a connector change names what
-changed, not the values. The distribution's `staffix-admin-audit-log` plugin logs each entry on the
+and the engine, group and session when it is a session's. It never holds a secret: a change of settings, of a
+component or of a connector names what changed, not the values. The distribution's `staffix-admin-audit-log` plugin logs each entry on the
 `staffix.admin.audit` logger (INFO when it succeeded, WARN when it failed), so the trail is as durable as your
 logging. To keep it elsewhere (a database, a SIEM), [write a sink](plugins.md#writing-an-audit-sink).
 

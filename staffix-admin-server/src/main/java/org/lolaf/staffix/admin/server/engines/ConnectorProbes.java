@@ -40,11 +40,7 @@ final class ConnectorProbes {
         String reminderInterval;
         @Nullable
         String runbookUrl;
-        /**
-         * Absent from an engine before 0.9.2, which evaluates every probe whatever the session's state.
-         */
-        @Nullable
-        Boolean onlyWhileActive;
+        boolean onlyWhileActive;
     }
 
     @Value

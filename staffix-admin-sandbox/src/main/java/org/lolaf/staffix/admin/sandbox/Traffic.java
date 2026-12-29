@@ -39,6 +39,7 @@ import org.lolaf.staffix.api.alerting.Alert;
 import org.lolaf.staffix.api.alerting.Probe;
 import org.lolaf.staffix.api.alerting.ProbeEvaluator;
 import org.lolaf.staffix.api.application.FixApplication;
+import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
 import org.lolaf.staffix.api.codec.FixFieldsDecoderMapper;
 import org.lolaf.staffix.api.codec.FixMessageDecoder;
 import org.lolaf.staffix.api.fields.FieldsRegistry;
@@ -54,6 +55,7 @@ import org.lolaf.staffix.api.version.FixApiVersion;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -67,6 +69,12 @@ import java.util.concurrent.atomic.AtomicLong;
  * The applications the sandbox sessions run, so that metrics and logs have something to show.
  */
 final class Traffic {
+
+    /**
+     * Only declared, for the console to have a secret to mask: no Logon carries it.
+     */
+    static final FixApplicationSessionSettingDescriptor LOGON_PASSWORD =
+            FixApplicationSessionSettingDescriptor.secret("logon.password", "The password the counterparty's Logon(A) carries");
 
     private static final List<String> SYMBOLS = List.of("EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD");
     private static final int QUOTES_PER_ORDER = 5;
@@ -495,10 +503,21 @@ final class Traffic {
      */
     static final class Listener implements FixApplication {
 
+        private final List<FixApplicationSessionSettingDescriptor> requiredSettings;
         private final List<MessageType> messageTypes;
 
         Listener(MessageType... messageTypes) {
+            this(List.of(), messageTypes);
+        }
+
+        Listener(List<FixApplicationSessionSettingDescriptor> requiredSettings, MessageType... messageTypes) {
+            this.requiredSettings = requiredSettings;
             this.messageTypes = List.of(messageTypes);
+        }
+
+        @Override
+        public Collection<FixApplicationSessionSettingDescriptor> getRequiredFixSessionSettings() {
+            return requiredSettings;
         }
 
         @Override

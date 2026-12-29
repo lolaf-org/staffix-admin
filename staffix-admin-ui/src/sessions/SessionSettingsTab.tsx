@@ -13,9 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Alert, Button, Flex, Modal, Skeleton, Typography } from 'antd'
+import { Alert, Button, Flex, Skeleton, Typography } from 'antd'
 import { useContext, useState } from 'react'
-import { ApiError, type Schemas } from '../api/client'
+import type { Schemas } from '../api/client'
 import {
   useApplicationSettings,
   useCanWrite,
@@ -29,9 +29,14 @@ import {
 } from '../api/queries'
 import { pairOf, REPLICATED_CHANGE_HINT } from '../ha/pairs'
 import { ApplicationSettingsEditor } from '../settings/ApplicationSettingsEditor'
+import { ChangeProblems } from '../settings/ChangeProblems'
+import { PlaceholdersWarning } from '../settings/PlaceholdersWarning'
 import { SchemaForm } from '../settings/SchemaForm'
 import { WriteBlock } from './WriteButton'
-import { problems, sameJson, withConstants, type JsonObject, type JsonSchema } from '../settings/schema'
+import { sameJson, type JsonObject } from '../settings/json'
+import { RestartModal, savingOf } from '../settings/RestartModal'
+import type { JsonSchema } from '../settings/schema'
+import { useSettingsDraft } from '../settings/useSettingsDraft'
 import { sessionComponentOverrides } from './sessionComponentFields'
 import { PENDING_SETTINGS_LABEL } from './status'
 
@@ -50,48 +55,36 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
   const canWrite = useCanWrite()
   const blocked = useContext(WriteBlock)
   const pairs = useHaPairs()
-  const [draft, setDraft] = useState<JsonObject>()
-  const [invalid, setInvalid] = useState<string[]>([])
+  const stored = (settings.data ?? {}) as JsonObject
+  const { current, changed, invalid, setDraft, saved, discard, check } = useSettingsDraft(stored)
   const [documentToSave, setDocumentToSave] = useState<JsonObject>()
 
-  if (settings.isPending || schema.isPending) return <Skeleton active />
-  if (settings.isError) return <Alert type="error" title={settings.error.message} />
-  if (schema.isError) return <Alert type="error" title={schema.error.message} />
+  if (settings.isError && !settings.data) return <Alert type="error" title={settings.error.message} />
+  if (schema.error && !schema.data) return <Alert type="error" title={schema.error.message} />
+  if (!settings.data || !schema.data) return <Skeleton active />
 
-  const stored = settings.data as JsonObject
-  const current = draft ?? stored
-  const changed = draft !== undefined && !sameJson(draft, stored)
   const store = stores.data?.find((s) => s.instanceId === detail.sessionSettingsStore)
   const editable = canWrite && !blocked && detail.sessionSettingsStore !== undefined
   const acceptor = detail.summary.type === 'ACCEPTOR'
-  const error = update.error
   const live = detail.summary.status === 'LOGGED_IN'
   const idChanges = !sameJson(current.fixSessionId, stored.fixSessionId)
 
   const write = (document: JsonObject, restart: boolean) =>
     update.mutate({ settings: document, restart }, {
-      onSuccess: () => setDraft(undefined),
+      onSuccess: () => saved(current),
       onSettled: () => setDocumentToSave(undefined),
     })
 
   const save = () => {
-    const document = withConstants(schema.data as JsonSchema, current)
-    const found = problems(schema.data as JsonSchema, document)
-    setInvalid(found)
-    if (found.length === 0) {
-      if (live) {
-        setDocumentToSave(document)
-      } else {
-        write(document, idChanges)
-      }
-    }
+    const document = check(schema.data as JsonSchema)
+    if (!document) return
+    if (live) setDocumentToSave(document)
+    else write(document, idChanges)
   }
-  const saveWith = (restart: boolean) => write(documentToSave!, restart)
-  const restarting = update.isPending && update.variables?.restart
-  const savingForLater = update.isPending && !update.variables?.restart
 
   return (
     <Flex vertical gap={12}>
+      {settings.isError && <Alert type="error" title={settings.error.message} />}
       {detail.sessionSettingsStore === undefined ? (
         <Alert type="warning" title="No session settings store holds this session: its settings cannot be changed here." />
       ) : store && !store.persistent ? (
@@ -109,48 +102,32 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
           <Button type="primary" disabled={!changed} loading={update.isPending} onClick={save}>
             Save
           </Button>
-          <Button disabled={!changed} onClick={() => { setDraft(undefined); setInvalid([]); update.reset() }}>
+          <Button disabled={!changed} onClick={() => { discard(); update.reset() }}>
             Discard
           </Button>
         </Flex>
       )}
-      <Modal
+      <RestartModal
         title={`${sessionRef.group}.${sessionRef.sessionId} is logged on`}
         open={documentToSave !== undefined}
+        saving={savingOf(update)}
+        restartOnly={idChanges}
         onCancel={() => setDocumentToSave(undefined)}
-        footer={[
-          <Button key="cancel" onClick={() => setDocumentToSave(undefined)}>
-            Cancel
-          </Button>,
-          !idChanges && (
-            <Button key="later" loading={savingForLater} disabled={restarting} onClick={() => saveWith(false)}>
-              At next connection
-            </Button>
-          ),
-          <Button key="restart" type="primary" danger loading={restarting} disabled={savingForLater}
-                  onClick={() => saveWith(true)}>
-            Restart now
-          </Button>,
-        ]}
+        onChoose={(restart) => write(documentToSave!, restart)}
       >
         {idChanges
           ? 'Changing its id replaces the session: it is logged out and disconnected, then runs under the new id.'
           : 'Restart it on the new settings now (it is logged out and disconnected, then reconnects), or keep it running on its current ones until it next connects?'}
-      </Modal>
-      {invalid.length > 0 && <Alert type="error" title="Fix these fields first" description={<Problems list={invalid} />} />}
-      {error && (
-        <Alert
-          type="error"
-          title={error.message}
-          description={error instanceof ApiError && error.problems.length > 0 ? <Problems list={error.problems} /> : undefined}
-        />
-      )}
-      <Typography.Text type="secondary">Hover a label for the setting's name and what it does.</Typography.Text>
+      </RestartModal>
+      <PlaceholdersWarning stored={stored} current={current} />
+      <ChangeProblems invalid={invalid} error={update.error} />
+      <Typography.Text type="secondary">Hover a label for the setting's name and what it does. Any setting can hold a placeholder, such as {'${env:NAME}'}.</Typography.Text>
       <SchemaForm
         schema={schema.data as JsonSchema}
         value={current}
         onChange={setDraft}
         disabled={!editable}
+        firstSection="fixSessionId"
         readOnly={acceptor ? ['fixSessionType'] : ['fixSessionType', 'fixSessionId']}
         overrides={{
           ...sessionComponentOverrides(components.data, current),
@@ -159,7 +136,6 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
               value={value}
               onChange={onChange}
               declared={declared.data ?? []}
-              stored={stored.fixApplicationSessionSettings as JsonObject | undefined}
             />
           ),
           allowedCertificates: () => (
@@ -170,15 +146,5 @@ export function SessionSettingsTab({ sessionRef, detail }: Props) {
         }}
       />
     </Flex>
-  )
-}
-
-function Problems({ list }: { list: string[] }) {
-  return (
-    <ul style={{ margin: 0, paddingLeft: 20 }}>
-      {list.map((problem) => (
-        <li key={problem}>{problem}</li>
-      ))}
-    </ul>
   )
 }

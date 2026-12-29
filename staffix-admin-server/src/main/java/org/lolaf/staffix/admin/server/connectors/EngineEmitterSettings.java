@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit;
 public class EngineEmitterSettings {
 
     /**
-     * Emitters only change when an engine restarts with another configuration.
+     * Emitters seldom change: one replaced while its engine runs is followed after this long.
      */
     private static final Duration FRESH = Duration.ofMinutes(1);
     static final String MONITORING = "FixSessionsMonitoringManager";
@@ -47,12 +47,11 @@ public class EngineEmitterSettings {
     /**
      * Loggers known to export nothing a backend can read; any other, a demux included, may.
      */
-    static final Set<String> NOT_EXPORTING = Set.of("Slf4jMessagesLoggerSettings", "FileMessagesLoggerSettings",
-            "AsyncMessagesLoggerSettings");
+    static final Set<String> NOT_EXPORTING = Set.of("Slf4jMessagesLoggerSettings", "FileMessagesLoggerSettings");
     private final LastAnswers<JsonNode> emitters;
 
     public EngineEmitterSettings(EngineGateway gateway, Clock clock) {
-        this.emitters = new LastAnswers<>(FRESH, clock, gateway::getEmitters);
+        this.emitters = new LastAnswers<>(FRESH, clock, gateway::getComponents);
     }
 
     public Optional<Logger> logger(String engineId, String instanceId) {
@@ -85,9 +84,16 @@ public class EngineEmitterSettings {
         return chain.stream().map(settings -> settings.path("type").asString("?")).toList();
     }
 
+    /**
+     * The engine shows a placeholder as the setting, and beside it what it resolves to.
+     */
+    private static @Nullable String resolved(JsonNode settings, String name) {
+        return settings.path("resolvedTelemetry").path(name).asString(settings.path(name).asString(null));
+    }
+
     private static @Nullable String otlpEndpointOf(List<JsonNode> chain) {
         return chain.stream()
-                .map(settings -> settings.path("otlpEndpointUrl").asString(null))
+                .map(settings -> resolved(settings, "otlpEndpointUrl"))
                 .filter(url -> url != null && !url.isBlank())
                 .findFirst()
                 .orElse(null);
@@ -117,14 +123,14 @@ public class EngineEmitterSettings {
 
         static Monitor of(JsonNode settings) {
             List<JsonNode> chain = chain(settings);
-            String unit = chain.stream().map(node -> node.path("baseTimeUnit").asString(null)).filter(Objects::nonNull).findFirst().orElse(null);
+            String unit = chain.stream().map(node -> resolved(node, "baseTimeUnit")).filter(Objects::nonNull).findFirst().orElse(null);
             return new Monitor(typesOf(chain), otlpEndpointOf(chain), unit == null ? null : TimeUnit.valueOf(unit), exportStepOf(chain));
         }
 
         private static @Nullable Duration exportStepOf(List<JsonNode> chain) {
             String step = chain.stream()
                     .filter(node -> OTLP_MONITOR.equals(node.path("type").asString(null)))
-                    .map(node -> node.path("step").asString(null))
+                    .map(node -> resolved(node, "step"))
                     .filter(Objects::nonNull)
                     .findFirst()
                     .orElse(null);

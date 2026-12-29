@@ -15,7 +15,11 @@
  */
 package org.lolaf.staffix.admin.simulator;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.lolaf.ringos.Deadline;
+import org.lolaf.staffix.api.ObjectRef;
+import org.lolaf.staffix.api.ObjectRegistry;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringContext;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
 import org.lolaf.staffix.api.session.FixSessionId;
@@ -23,6 +27,7 @@ import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 import org.lolaf.staffix.monitoring.micrometer.MicrometerMonitoringManager;
 import org.lolaf.staffix.monitoring.micrometer.MicrometerMonitoringManagerSettings;
 import org.lolaf.staffix.plugins.async.AsyncFixSessionsPluginSettings;
+import org.lolaf.staffix.plugins.throttling.ThrottlingFixSessionsPluginSettings;
 
 import java.util.HashMap;
 import java.util.List;
@@ -41,22 +46,41 @@ final class SimulatedMonitoring {
     static final String VENUE = "venue";
     static final List<String> VENUES = List.of("xpar", "xlon");
 
+    private static final ObjectRef<MeterRegistry> METERS = ObjectRef.of("meters", MeterRegistry.class);
+
     private final String engineId;
     private final Map<String, MicrometerMonitoringManager> managers = new HashMap<>();
     private final Map<FixSessionId, Optional<FixSessionsMonitoringContext>> contexts = new HashMap<>();
 
     SimulatedMonitoring(String engineId, List<FixSessionsPluginSettings<?>> plugins) {
         this.engineId = engineId;
+        use(plugins);
+    }
+
+    /**
+     * Takes up the engine's plugins once one changed; their sessions' meters start over.
+     */
+    void use(List<FixSessionsPluginSettings<?>> plugins) {
+        managers.values().forEach(manager -> manager.stop(Deadline.unlimited()));
+        managers.clear();
+        contexts.clear();
         plugins.forEach(plugin -> {
-            FixSessionsPluginSettings<?> settings = plugin instanceof AsyncFixSessionsPluginSettings async ? async.getDelegateSettings() : plugin;
-            if (settings instanceof MicrometerMonitoringManagerSettings micrometer) {
+            if (unwrapped(plugin) instanceof MicrometerMonitoringManagerSettings micrometer) {
                 MicrometerMonitoringManager manager = new MicrometerMonitoringManager(micrometer.toBuilder()
-                        .meterRegistrySupplier(SimpleMeterRegistry::new)
-                        .build());
+                        .meterRegistry(METERS)
+                        .build(), ObjectRegistry.of(Map.of(METERS.getName(), new SimpleMeterRegistry())));
                 manager.start();
                 managers.put(plugin.getInstanceId(), manager);
             }
         });
+    }
+
+    private static FixSessionsPluginSettings<?> unwrapped(FixSessionsPluginSettings<?> plugin) {
+        return switch (plugin) {
+            case AsyncFixSessionsPluginSettings async -> unwrapped(async.getDelegateSettings());
+            case ThrottlingFixSessionsPluginSettings throttling -> unwrapped(throttling.getDelegateSettings());
+            default -> plugin;
+        };
     }
 
     /**

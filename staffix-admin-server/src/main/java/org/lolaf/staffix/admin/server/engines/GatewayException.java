@@ -19,10 +19,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
 
+import java.net.URI;
+
 /**
  * An engine operation that failed, carrying the problem details the UI shows the operator.
  */
 public class GatewayException extends ErrorResponseException {
+
+    /**
+     * Staffix's announcer stops announcing on this type: changing it makes every refused engine retry for ever.
+     */
+    static final URI ENGINE_TOO_OLD = URI.create("urn:staffix-admin:engine-too-old");
 
     private GatewayException(HttpStatus status, String detail, Throwable cause) {
         super(status, ProblemDetail.forStatusAndDetail(status, detail), cause);
@@ -53,6 +60,14 @@ public class GatewayException extends ErrorResponseException {
      */
     public static GatewayException rejected(String detail) {
         return new GatewayException(HttpStatus.CONFLICT, detail, null);
+    }
+
+    public static GatewayException engineTooOld(String engineId, String staffixVersion, String minimumStaffixVersion) {
+        GatewayException exception = new GatewayException(HttpStatus.UNPROCESSABLE_CONTENT, "Engine '" + engineId + "' runs staffix "
+                + staffixVersion + ", this console needs " + minimumStaffixVersion + " or later", null);
+        exception.setType(ENGINE_TOO_OLD);
+        exception.getBody().setProperty("minimumStaffixVersion", minimumStaffixVersion);
+        return exception;
     }
 
     public static GatewayException notFound(String detail) {

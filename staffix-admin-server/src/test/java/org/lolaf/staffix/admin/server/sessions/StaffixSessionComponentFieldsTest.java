@@ -35,7 +35,7 @@ class StaffixSessionComponentFieldsTest {
     void namesTheFieldsAsStaffixDoes() throws Exception {
         assertThat(Arrays.stream(Introspector.getBeanInfo(FixSessionSettings.class).getPropertyDescriptors()).map(PropertyDescriptor::getName))
                 .contains("fixApplicationFactoryInstanceId", "fixApplicationInstanceId", "fixMessageStoreInstanceId",
-                        "fixMessageLoggerInstanceId", "fixSessionPluginsInstanceIds");
+                        "fixMessageLoggerInstanceId", "fixMessagesPipelineInstanceId", "fixSessionPluginsInstanceIds");
     }
 
     @Test

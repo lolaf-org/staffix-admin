@@ -13,9 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App } from 'antd'
-import { api, call, csrfHeader, ApiError, type Schemas } from './client'
+import { useState } from 'react'
+import { api, call, csrfHeader, isNotFound, ApiError, type Schemas } from './client'
+import { isObject, type JsonObject, type JsonValue } from '../settings/json'
+import type { JsonSchema, SchemaOf } from '../settings/schema'
 import type { paths } from './schema'
 
 const POLL_INTERVAL_MS = 2000
@@ -39,6 +42,16 @@ export function useEngines() {
     queryFn: () => call(api.GET('/api/engines')),
     refetchInterval: POLL_INTERVAL_MS,
   })
+}
+
+/**
+ * The first engine there was when the page opened: one that sorts before it later does not take its place.
+ */
+export function useInitialEngine(): string | undefined {
+  const first = useEngines().data?.[0]?.engineId
+  const [initial, setInitial] = useState<string>()
+  if (initial === undefined && first !== undefined) setInitial(first)
+  return initial ?? first
 }
 
 export function useHaPairs() {
@@ -184,8 +197,136 @@ export function useSessionSettingsSchema(engineId: string) {
   return useQuery({
     queryKey: ['sessionSettingsSchema', engineId],
     queryFn: () => call(api.GET('/api/engines/{engineId}/schemas/session-settings', enginePath(engineId))),
-    staleTime: Infinity,
   })
+}
+
+export interface ComponentSchemas {
+  schemaOf: SchemaOf
+  /**
+   * Why one could not be read, which says nothing of whether its type describes itself.
+   */
+  error?: Error
+}
+
+/**
+ * The schemas of the types of component a document holds, its own included. A type that does not describe itself has none.
+ * They are read again at each use, as they list the objects the engine's application registers.
+ */
+export function useComponentSchemas(engineId: string, document: JsonObject): ComponentSchemas {
+  const types = componentTypesIn(document)
+  const schemas = useQueries({
+    queries: types.map((type) => ({
+      queryKey: ['componentSchema', engineId, type],
+      queryFn: () => readComponentSchema(engineId, type),
+      retry: false,
+    })),
+  })
+  return {
+    schemaOf: (type) => schemas[types.indexOf(type)]?.data,
+    error: schemas.find(({ data, error }) => data === undefined && error)?.error ?? undefined,
+  }
+}
+
+/**
+ * Null when there is none, as an answer to keep: a failed read starts over each time something else asks for it.
+ */
+async function readComponentSchema(engineId: string, type: string): Promise<JsonSchema | null> {
+  try {
+    return (await call(api.GET('/api/engines/{engineId}/schemas/components/{type}', { params: { path: { engineId, type } } }))) as JsonSchema
+  } catch (error) {
+    if (isNotFound(error)) return null
+    throw error
+  }
+}
+
+export type ComponentType = Schemas['ComponentType']
+
+/**
+ * Those the engine can add while it runs.
+ */
+export function useComponentTypes(engineId: string) {
+  return useQuery({
+    queryKey: ['componentTypes', engineId],
+    queryFn: () => call(api.GET('/api/engines/{engineId}/schemas/components', enginePath(engineId))),
+  })
+}
+
+/**
+ * A component an engine can change while it runs. The type tells apart session plugins sharing an instance id.
+ */
+export interface ComponentRef {
+  engineId: string
+  kind: string
+  instanceId: string
+  type?: string
+}
+
+const COMPONENT = '/api/engines/{engineId}/components/{kind}/{instanceId}'
+
+function componentPath({ engineId, kind, instanceId }: ComponentRef) {
+  return { engineId, kind, instanceId }
+}
+
+/**
+ * The component's document as its store holds it, read again each time it is edited.
+ */
+export function useComponentDocument(ref: ComponentRef) {
+  return useQuery({
+    queryKey: ['componentDocument', ref.engineId, ref],
+    queryFn: () => call(api.GET(COMPONENT, { params: { path: componentPath(ref), query: { type: ref.type } } })),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
+}
+
+export function useAddComponent(engineId: string) {
+  return useComponentMutation(engineId, ({ store, document }: { store: string; document: JsonObject }) =>
+    call(api.POST('/api/engines/{engineId}/components-stores/{componentsStore}/components', {
+      params: { path: { engineId, componentsStore: store } },
+      body: document,
+    })), 'Component added')
+}
+
+export interface ComponentReplacement {
+  document: JsonObject
+  restart: boolean
+  acceptMessagesLoss: boolean
+}
+
+export function useReplaceComponent(ref: ComponentRef) {
+  return useComponentMutation(ref.engineId, ({ document, restart, acceptMessagesLoss }: ComponentReplacement) =>
+    call(api.PUT(COMPONENT, {
+      params: { path: componentPath(ref), query: { type: ref.type, restart, acceptMessagesLoss } },
+      body: document,
+    })), 'Component replaced')
+}
+
+export function useRemoveComponent(ref: ComponentRef) {
+  return useComponentMutation(ref.engineId, () =>
+    call(api.DELETE(COMPONENT, { params: { path: componentPath(ref), query: { type: ref.type } } })), 'Component removed')
+}
+
+/**
+ * Refreshes on a failure too: a component can be replaced while a session fails to restart on it.
+ */
+function useComponentMutation<V>(engineId: string, mutationFn: (variables: V) => Promise<unknown>, success: string) {
+  const queryClient = useQueryClient()
+  const { message } = App.useApp()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => { message.success(success) },
+    onSettled: () => Promise.all(['engineComponents', 'componentDocument', 'sessionComponents', 'groups'].map((key) => queryClient.invalidateQueries({ queryKey: [key, engineId] }))),
+  })
+}
+
+/**
+ * A component's type and those of the components it holds, each once, outermost first.
+ */
+export function componentTypesIn(value: JsonValue): string[] {
+  const children = Array.isArray(value) ? value : isObject(value) ? Object.values(value) : []
+  const own = isObject(value) && typeof value.type === 'string' ? [value.type] : []
+  return [...new Set([...own, ...children.flatMap(componentTypesIn)])]
 }
 
 export type SessionSettingsStore = Schemas['SessionSettingsStore']
@@ -199,6 +340,16 @@ export function useSessionSettingsStores(engineId: string) {
   })
 }
 
+/**
+ * Every component the engine has now, by kind, with what uses it.
+ */
+export function useEngineComponents(engineId: string) {
+  return useQuery({
+    queryKey: ['engineComponents', engineId],
+    queryFn: () => call(api.GET('/api/engines/{engineId}/components', enginePath(engineId))),
+  })
+}
+
 export type SessionComponents = Schemas['SessionComponents']
 
 /**
@@ -208,7 +359,6 @@ export function useSessionComponents(engineId: string) {
   return useQuery({
     queryKey: ['sessionComponents', engineId],
     queryFn: () => call(api.GET('/api/engines/{engineId}/session-components', enginePath(engineId))),
-    staleTime: Infinity,
     retry: false,
   })
 }
@@ -224,8 +374,14 @@ export function useApplicationSettings(ref: SessionRef | undefined) {
   })
 }
 
-export function fetchSessionSettings(ref: SessionRef) {
-  return call(api.GET('/api/engines/{engineId}/groups/{group}/sessions/{sessionId}/settings', sessionPath(ref)))
+/**
+ * Reads a session's settings once, to start another from. What to do with them goes to `mutate`, which forgets it when another
+ * session is asked for before the answer.
+ */
+export function useSettingsToCopy() {
+  return useMutation({
+    mutationFn: (ref: SessionRef) => call(api.GET('/api/engines/{engineId}/groups/{group}/sessions/{sessionId}/settings', sessionPath(ref))),
+  })
 }
 
 /**
@@ -273,7 +429,7 @@ export function useLogout(ref: SessionRef) {
   return useEngineMutation(ref.engineId, () => call(api.POST(`${SESSION}/logout`, sessionPath(ref))), 'Logout requested')
 }
 
-const COMPONENT_PROBES = '/api/engines/{engineId}/components/{component}/probes'
+const COMPONENT_PROBES = '/api/engines/{engineId}/engine/{component}/probes'
 
 /**
  * Fails for an engine publishing no alerts for the component, which then has nothing to show.

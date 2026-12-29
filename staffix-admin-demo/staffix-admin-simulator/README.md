@@ -4,6 +4,8 @@ Simulated engines (`paris-prod`, `london-prod`, `nyc-uat`, and the high availabi
 `AdminApi` and is served by staffix's own HTTP admin API connector, so the console meets them exactly as it meets
 real engines: they announce themselves, answer `status`, `settings`, `components` and dictionaries, and refuse what
 staffix refuses. Sessions log on, drop, reconnect, follow session windows and can be switched to their backups.
+Components can be added, replaced and removed, until the simulator restarts: only their settings exist, nothing is stored,
+logged or sent.
 
 Their metrics and FIX logs are generated and served on a separate port for the console's `demo-metrics` and
 `demo-logs` connectors, which the demo distribution (`staffix-admin-dist-demo`) declares in `data/console.yaml`.

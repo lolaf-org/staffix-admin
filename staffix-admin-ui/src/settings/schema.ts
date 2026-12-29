@@ -13,8 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { isObject, type JsonValue, type JsonObject } from './json'
+
 /**
- * The subset of JSON Schema an engine's session settings schema uses.
+ * What a setting can be set to: an enum's value, or the name of an object of the application, which may tell what it is.
+ */
+export interface Choice {
+  name: string
+  description?: string
+}
+
+/**
+ * The subset of JSON Schema an engine's schemas use, of session settings and of components, with staffix's own keywords.
  */
 export interface JsonSchema {
   $ref?: string
@@ -23,6 +33,13 @@ export interface JsonSchema {
   format?: string
   pattern?: string
   minLength?: number
+  maxLength?: number
+  minimum?: number
+  maximum?: number
+  exclusiveMinimum?: number
+  minItems?: number
+  writeOnly?: boolean
+  anyOf?: JsonSchema[]
   enum?: string[]
   description?: string
   default?: unknown
@@ -31,42 +48,85 @@ export interface JsonSchema {
   required?: string[]
   items?: JsonSchema
   additionalProperties?: JsonSchema | boolean
+  propertyNames?: JsonSchema
+  /**
+   * Null is a value of its own, unlike a setting left out.
+   */
+  'x-staffix-nullable'?: boolean
+  /**
+   * The setting holds another component of this kind: its type, with that type's own settings beside it.
+   */
+  'x-staffix-kind'?: string
+  /**
+   * The setting names an object of the application, one of these.
+   */
+  'x-staffix-objects'?: Choice[]
+  /**
+   * The class of the object named.
+   */
+  'x-staffix-ref'?: string
+  /**
+   * Bounds of a duration.
+   */
+  'x-staffix-minimum'?: string
+  'x-staffix-exclusiveMinimum'?: string
+  'x-staffix-powerOfTwo'?: boolean
+  /**
+   * What a component's schema says of the component itself.
+   */
+  'x-staffix'?: {
+    guide?: ComponentGuide
+    jvmFlags?: string[]
+    /**
+     * The setting holding the component whose instance id a wrapper takes as its own.
+     */
+    instanceIdFrom?: string
+  }
 }
 
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
-export type JsonObject = { [key: string]: JsonValue }
+export interface ComponentGuide {
+  summary: string
+  behaviour?: string[]
+  production?: string[]
+  failures?: { symptom: string; fix: string }[]
+}
 
 /**
- * Equal whatever the order of their keys, which an edited document need not keep.
+ * The schema of a type of component, for a setting holding one: undefined until loaded, null for a type that does not
+ * describe itself.
  */
-export function sameJson(a: JsonValue | undefined, b: JsonValue | undefined): boolean {
-  return JSON.stringify(a, sortedKeys) === JSON.stringify(b, sortedKeys)
+export type SchemaOf = (type: string) => JsonSchema | null | undefined
+
+/**
+ * Whether the engine reads the value from elsewhere, such as an environment variable: any setting may hold a `${...}`,
+ * whatever its type, though the schema does not say so.
+ */
+export function isPlaceholder(value: JsonValue | undefined): value is string {
+  return typeof value === 'string' && value.includes('${')
 }
 
-function sortedKeys(_key: string, value: unknown) {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
-  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
-}
+export type FieldKind = 'object' | 'component' | 'objectList' | 'map' | 'list' | 'reference' | 'enum' | 'boolean' | 'integer' | 'number' | 'duration' | 'localTime' | 'timeZone' | 'string'
 
-export type FieldKind = 'object' | 'map' | 'objectList' | 'stringList' | 'enum' | 'boolean' | 'integer' | 'number' | 'duration' | 'localTime' | 'timeZone' | 'string'
-
+/**
+ * The node with its reference followed, what stands beside the reference winning, and without its null alternative.
+ */
 export function resolve(node: JsonSchema, root: JsonSchema): JsonSchema {
-  if (!node.$ref) return node
-  const name = node.$ref.substring(node.$ref.lastIndexOf('/') + 1)
-  return root.$defs?.[name] ?? {}
+  const { $ref, ...own } = node
+  const resolved = $ref ? { ...root.$defs?.[$ref.substring($ref.lastIndexOf('/') + 1)], ...own } : node
+  if (!resolved['x-staffix-nullable'] || !resolved.anyOf) return resolved
+  const { anyOf, ...rest } = resolved
+  return { ...anyOf.find((alternative) => alternative.type !== 'null'), ...rest }
 }
 
-/**
- * A field's name is needed only to tell a time of day or a zone on engines before staffix 0.9.3, whose schema gives no
- * format.
- */
-export function kindOf(node: JsonSchema, name?: string): FieldKind {
+export function kindOf(node: JsonSchema, root: JsonSchema): FieldKind {
+  if (node['x-staffix-kind']) return 'component'
+  if (node['x-staffix-objects']) return 'reference'
   if (node.enum) return 'enum'
   switch (node.type) {
     case 'object':
       return node.properties ? 'object' : 'map'
     case 'array':
-      return node.items?.properties ? 'objectList' : 'stringList'
+      return isStructured(itemsOf(node, root), root) ? 'objectList' : 'list'
     case 'boolean':
       return 'boolean'
     case 'integer':
@@ -75,67 +135,55 @@ export function kindOf(node: JsonSchema, name?: string): FieldKind {
       return 'number'
     default:
       if (node.format === 'duration') return 'duration'
-      if (node.format === 'time-zone' || name === 'timeZone') return 'timeZone'
-      return node.format === 'local-time' || name?.endsWith('Time') ? 'localTime' : 'string'
+      if (node.format === 'time-zone') return 'timeZone'
+      return node.format === 'local-time' ? 'localTime' : 'string'
   }
 }
 
 /**
- * Names a rule cannot phrase: FIX field names operators know as written, and words the rule would split.
+ * The empty list or map, for a setting that has entries by default: left out, it would have those.
  */
-const LABELS: Record<string, string> = {
-  fixTSession: 'FIXT session',
-  heartBeatInterval: 'Heartbeat interval',
-  senderCompID: 'SenderCompID',
-  senderSubID: 'SenderSubID',
-  senderLocationID: 'SenderLocationID',
-  targetCompID: 'TargetCompID',
-  targetSubID: 'TargetSubID',
-  targetLocationID: 'TargetLocationID',
-  advertiseMsgTypeGrpOnLogon: 'Advertise MsgTypeGrp on logon',
-  enabledLogonNextExpectedMsgSeqNum: 'NextExpectedMsgSeqNum on logon',
-  resetSeqNumOnLogon: 'Reset sequence numbers on logon',
-  probeTestReqIdPrefix: 'Probe TestReqID prefix',
-  expectedDeliverToCompIds: 'Expected DeliverToCompIDs',
-  expectedOnBehalfOfCompIds: 'Expected OnBehalfOfCompIDs',
-  validateCompId: 'Validate CompIDs',
-  validateBeginString: 'Validate BeginString',
-  nonStopSchedules: 'Non-stop schedules',
-}
-
-const WORDS: Record<string, string> = { id: 'ID', ids: 'IDs', fix: 'FIX', rtt: 'RTT', cod: 'COD', ema: 'EMA' }
-
-/**
- * `logInOrOutResponseTimeout` reads as "Log in or out response timeout"; abbreviations stay capitals.
- */
-export function humanize(name: string): string {
-  if (LABELS[name]) return LABELS[name]
-  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(' ')
-  const label = words.map((word) => WORDS[word] ?? word).join(' ')
-  return label.charAt(0).toUpperCase() + label.slice(1)
-}
-
-export function getAt(value: JsonValue | undefined, path: string[]): JsonValue | undefined {
-  return path.reduce<JsonValue | undefined>(
-    (current, key) => (current && typeof current === 'object' && !Array.isArray(current) ? current[key] : undefined),
-    value,
-  )
+export function emptyOf(node: JsonSchema): JsonValue | undefined {
+  const hasEntries = isObject(node.default as JsonValue) || Array.isArray(node.default)
+  if (!hasEntries || Object.keys(node.default as object).length === 0 || node.minItems) return undefined
+  return Array.isArray(node.default) ? [] : {}
 }
 
 /**
- * A copy of `value` with `path` set; undefined removes it, so the engine applies its default.
+ * The simple name of the class of object a setting, or each of its items, names: `Consumer<MeterRegistry>`.
  */
-export function setAt(value: JsonObject, path: string[], next: JsonValue | undefined): JsonObject {
-  const [key, ...rest] = path
-  const copy: JsonObject = { ...value }
-  if (rest.length === 0) {
-    if (next === undefined) delete copy[key!]
-    else copy[key!] = next
-    return copy
-  }
-  const child = value[key!]
-  copy[key!] = setAt(child && typeof child === 'object' && !Array.isArray(child) ? child : {}, rest, next)
-  return copy
+export function referencedType(node: JsonSchema): string {
+  return (node['x-staffix-ref'] ?? node.items?.['x-staffix-ref'] ?? 'object').replace(/(\w+\.)+/g, '')
+}
+
+export function itemsOf(list: JsonSchema, root: JsonSchema): JsonSchema {
+  return resolve(list.items ?? {}, root)
+}
+
+/**
+ * What a map's names lead to.
+ */
+export function valuesOf(map: JsonSchema, root: JsonSchema): JsonSchema {
+  return typeof map.additionalProperties === 'object' ? resolve(map.additionalProperties, root) : {}
+}
+
+/**
+ * Whether it has fields of its own, which a section shows better than a field does.
+ */
+export function isStructured(node: JsonSchema, root: JsonSchema): boolean {
+  const kind = kindOf(node, root)
+  return ['object', 'component', 'objectList'].includes(kind) || (kind === 'map' && isStructured(valuesOf(node, root), root))
+}
+
+/**
+ * A value set in the application's code, which the engine only names by its class.
+ */
+export function isCode(value: JsonValue | undefined): value is { javaType: string } {
+  return isObject(value) && typeof value.javaType === 'string' && Object.keys(value).length === 1
+}
+
+export function codeName({ javaType }: { javaType: string }): string {
+  return javaType.substring(javaType.lastIndexOf('.') + 1)
 }
 
 /**
@@ -151,35 +199,6 @@ export function editableProperties(node: JsonSchema): [string, JsonSchema][] {
 export function withConstants(root: JsonSchema, value: JsonObject): JsonObject {
   const fixed = Object.entries(root.properties ?? {}).flatMap(([name, node]) => (node.const === undefined ? [] : [[name, node.const]]))
   return { ...value, ...Object.fromEntries(fixed) }
-}
-
-/**
- * Each problem as `path: message`: the required fields left empty and the values the schema's patterns refuse.
- * The engine checks the rest.
- */
-export function problems(root: JsonSchema, value: JsonObject): string[] {
-  const found: string[] = []
-  const walk = (node: JsonSchema, current: JsonValue | undefined, path: string) => {
-    const schema = resolve(node, root)
-    if (kindOf(schema) === 'object') {
-      const object = current && typeof current === 'object' && !Array.isArray(current) ? current : undefined
-      Object.entries(schema.properties ?? {}).forEach(([name, child]) => {
-        const childValue = object?.[name]
-        const childPath = path ? `${path}.${name}` : name
-        if (schema.required?.includes(name) && (childValue === undefined || childValue === '')) {
-          if (object || !path) found.push(`${childPath}: required`)
-        } else {
-          walk(child, childValue, childPath)
-        }
-      })
-    } else if (kindOf(schema) === 'objectList' && Array.isArray(current)) {
-      current.forEach((item, i) => walk(schema.items!, item, `${path}[${i}]`))
-    } else if (typeof current === 'string' && schema.pattern && !new RegExp(schema.pattern).test(current)) {
-      found.push(`${path}: not a valid value`)
-    }
-  }
-  walk(root, value, '')
-  return found
 }
 
 /**

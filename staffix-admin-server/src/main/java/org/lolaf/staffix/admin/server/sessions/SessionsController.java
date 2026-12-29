@@ -99,8 +99,9 @@ public class SessionsController {
     public void updateSessionSettings(@PathVariable String engineId, @PathVariable String group, @PathVariable String sessionId,
                                       @RequestParam boolean restart, @RequestBody JsonNode settings) {
         SessionRef session = SessionRef.of(engineId, group, sessionId);
-        String changes = SettingsChanges.describe(gateway.getSessionSettings(session), settings);
-        auditLog.record(session, (restart ? "update settings and restart: " : "update settings: ") + changes,
+        String operation = restart ? "update settings and restart" : "update settings";
+        JsonNode current = auditLog.recordFailure(session, operation, () -> gateway.getSessionSettings(session));
+        auditLog.record(session, operation + ": " + SettingsChanges.describe(current, settings),
                 () -> gateway.updateSessionSettings(session, settings, restart));
     }
 

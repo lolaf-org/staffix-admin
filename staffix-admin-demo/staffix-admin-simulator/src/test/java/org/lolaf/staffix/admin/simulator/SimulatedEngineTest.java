@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.lolaf.staffix.api.FixDictionaryId;
 import org.lolaf.staffix.api.admin.AdminApi;
 import org.lolaf.staffix.api.admin.FixInitiatorTargets;
+import org.lolaf.staffix.api.components.EngineComponent;
 import org.lolaf.staffix.api.alerting.ProbeId;
 import org.lolaf.staffix.api.alerting.ProbeScope;
 import org.lolaf.staffix.api.monitoring.FixMeterDescriptor;
@@ -29,6 +30,7 @@ import org.lolaf.staffix.api.session.FixSessionDesiredState;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionProbeScope;
 import org.lolaf.staffix.api.session.FixSessionSettings;
+import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 
 import java.util.List;
@@ -130,11 +132,28 @@ class SimulatedEngineTest {
     }
 
     @Test
-    void servesRealStaffixEmitterSettings() {
-        assertThat(paris.getFixMessagesLoggersSettings()).extracting(settings -> settings.getClass().getSimpleName())
-                .containsExactly("OtlpMessagesLoggerSettings", "AsyncMessagesLoggerSettings");
-        assertThat(paris.getFixSessionsPluginsSettings()).extracting(settings -> List.copyOf(settings.getPluginTypes()).getLast().getSimpleName())
+    void servesRealStaffixComponentSettings() {
+        assertThat(paris.getComponentsSettings()).extracting(settings -> settings.getClass().getSimpleName())
+                .containsExactly("OtlpMessagesLoggerSettings", "OtlpMessagesLoggerSettings",
+                        "OtlpMicrometerMonitoringManagerSettings", "AsyncFixSessionsPluginSettings", "FileMessageStoreSettings");
+        assertThat(paris.getComponentsSettings()).filteredOn(FixSessionsPluginSettings.class::isInstance)
+                .extracting(settings -> List.copyOf(((FixSessionsPluginSettings<?>) settings).getPluginTypes()).getLast().getSimpleName())
                 .containsOnly("FixSessionsMonitoringManager");
+    }
+
+    @Test
+    void namesTheStoreHoldingItsComponents() {
+        assertThat(paris.getChangeableComponents()).hasSize(5).allSatisfy(component ->
+                assertThat(paris.isComponentsStorePersistent(component.getComponentsStoreInstanceId())).isFalse());
+    }
+
+    @Test
+    void namesTheSessionsUsingEachComponent() {
+        List<FixSessionId> sessions = paris.getAcceptorsSessions().stream().flatMap(acceptor -> acceptor.getFixSessionIds().stream()).toList();
+        EngineComponent store = paris.getChangeableComponents().getLast();
+        assertThat(paris.getSessionsUsing(store)).containsAll(sessions).hasSize(sessions.size() + paris.getInitiatorsTargets().size());
+        assertThat(paris.getChangeableComponents()).flatExtracting(paris::getSessionsUsing)
+                .as("a logger and a monitoring plugin each").hasSize(3 * paris.getSessionsUsing(store).size());
     }
 
     private FixSessionSettings settingsOf(String group, String name) {

@@ -36,10 +36,9 @@ class EngineEmitterSettingsTest {
     private static final String EMITTERS = """
             {"messagesLoggers":[
               {"type":"OtlpMessagesLoggerSettings","instanceId":"otlp","otlpEndpointUrl":"http://collector:4318","logIncoming":true},
-              {"type":"AsyncMessagesLoggerSettings","instanceId":"clients","logByteBufferSize":2048,
+              {"type":"ThrottlingMessagesLoggerSettings","instanceId":"clients",
                "wrappedLoggerSettings":{"type":"OtlpMessagesLoggerSettings","instanceId":"default","otlpEndpointUrl":"http://clients:4318"}},
-              {"type":"AsyncMessagesLoggerSettings","instanceId":"audit",
-               "wrappedLoggerSettings":{"type":"FileMessagesLoggerSettings","instanceId":"default","logDirectory":"/var/log/fix"}},
+              {"type":"FileMessagesLoggerSettings","instanceId":"audit","logDirectory":"/var/log/fix"},
               {"type":"DemuxMessagesLoggerSettings","instanceId":"fanout"}],
              "sessionsPlugins":[
               {"type":"ThrottlingFixSessionsPluginSettings","instanceId":"metrics","pluginTypes":["ThrottlingFixSessionsPlugin"]},
@@ -48,6 +47,9 @@ class EngineEmitterSettingsTest {
                  "otlpEndpointUrl":"http://collector:4318","readLatencyEnabled":true,"writeLatencyEnabled":false,
                  "decodingLatencyEnabled":true,"encodingLatencyEnabled":false,"rttLatencyEnabled":false,"clockOffsetEnabled":false},
                "pluginTypes":["AsyncFixSessionsPlugin","FixSessionsMonitoringManager"]},
+              {"type":"OtlpMicrometerMonitoringManagerSettings","instanceId":"placeholders","baseTimeUnit":"${env:UNIT}","step":"${env:STEP}",
+               "otlpEndpointUrl":"${env:COLLECTOR}","pluginTypes":["FixSessionsMonitoringManager"],
+               "resolvedTelemetry":{"otlpEndpointUrl":"http://collector:4318","baseTimeUnit":"MICROSECONDS","step":"PT5S"}},
               {"type":"CustomMonitoringSettings","instanceId":"custom","pluginTypes":["FixSessionsMonitoringManager"]}]}
             """;
 
@@ -55,8 +57,8 @@ class EngineEmitterSettingsTest {
     private final EngineEmitterSettings settings = new EngineEmitterSettings(gateway, Clock.fixed(Instant.parse("2026-10-03T08:00:00Z"), ZoneOffset.UTC));
 
     EngineEmitterSettingsTest() {
-        when(gateway.getEmitters("alpha")).thenReturn(JsonMapper.builder().build().readTree(EMITTERS));
-        when(gateway.getEmitters("beta")).thenThrow(GatewayException.unknownEngine("beta"));
+        when(gateway.getComponents("alpha")).thenReturn(JsonMapper.builder().build().readTree(EMITTERS));
+        when(gateway.getComponents("beta")).thenThrow(GatewayException.unknownEngine("beta"));
     }
 
     @Test
@@ -64,7 +66,7 @@ class EngineEmitterSettingsTest {
         assertThat(settings.logger("alpha", "otlp")).contains(
                 new EngineEmitterSettings.Logger(List.of("OtlpMessagesLoggerSettings"), "http://collector:4318", true));
         assertThat(settings.logger("alpha", "clients")).contains(new EngineEmitterSettings.Logger(
-                List.of("AsyncMessagesLoggerSettings", "OtlpMessagesLoggerSettings"), "http://clients:4318", true));
+                List.of("ThrottlingMessagesLoggerSettings", "OtlpMessagesLoggerSettings"), "http://clients:4318", true));
     }
 
     @Test
@@ -81,6 +83,12 @@ class EngineEmitterSettingsTest {
         assertThat(monitor.timerBaseUnit()).isEqualTo(TimeUnit.MICROSECONDS);
         assertThat(monitor.otlpEndpoint()).isEqualTo("http://collector:4318");
         assertThat(monitor.exportStep()).isEqualTo(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void readsWhatPlaceholdersResolveTo() {
+        assertThat(settings.monitor("alpha", "placeholders")).contains(new EngineEmitterSettings.Monitor(
+                List.of("OtlpMicrometerMonitoringManagerSettings"), "http://collector:4318", TimeUnit.MICROSECONDS, Duration.ofSeconds(5)));
     }
 
     @Test

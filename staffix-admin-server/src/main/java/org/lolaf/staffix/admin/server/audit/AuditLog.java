@@ -52,17 +52,21 @@ public class AuditLog {
     }
 
     public void record(SessionRef session, String operation, Runnable action) {
-        AuditEntry.AuditEntryBuilder entry = entry(operation)
-                .engineId(session.getEngineId())
-                .group(session.getGroup())
-                .sessionId(session.getSessionId());
-        try {
+        recordFailure(session, operation, () -> {
             action.run();
-        } catch (RuntimeException e) {
-            write(entry.outcome(AuditOutcome.FAILED).reason(reason(e)).build());
-            throw e;
-        }
-        write(entry.outcome(AuditOutcome.OK).build());
+            return operation;
+        });
+        write(entry(session, operation).outcome(AuditOutcome.OK).build());
+    }
+
+    /**
+     * As {@link #record(SessionRef, String, Runnable)}, for an action on an engine as a whole.
+     */
+    public void record(String engineId, String operation, Runnable action) {
+        record(engineId, operation, () -> {
+            action.run();
+            return operation;
+        }, done -> done);
     }
 
     /**
@@ -76,15 +80,39 @@ public class AuditLog {
      * As {@link #record(String, Supplier, Function)}, for an action on an engine as a whole.
      */
     public <T> T record(@Nullable String engineId, String attempted, Supplier<T> action, Function<T, String> done) {
-        T result;
-        try {
-            result = action.get();
-        } catch (RuntimeException e) {
-            write(entry(attempted).engineId(engineId).outcome(AuditOutcome.FAILED).reason(reason(e)).build());
-            throw e;
-        }
+        T result = recordFailure(engineId, attempted, action);
         write(entry(done.apply(result)).engineId(engineId).outcome(AuditOutcome.OK).build());
         return result;
+    }
+
+    /**
+     * For what an operation needs before it is carried out, such as reading what it changes: only a failure is recorded.
+     */
+    public <T> T recordFailure(SessionRef session, String operation, Supplier<T> action) {
+        return recordFailure(() -> entry(session, operation), action);
+    }
+
+    /**
+     * As {@link #recordFailure(SessionRef, String, Supplier)}, for an operation on an engine as a whole.
+     */
+    public <T> T recordFailure(@Nullable String engineId, String operation, Supplier<T> action) {
+        return recordFailure(() -> entry(operation).engineId(engineId), action);
+    }
+
+    private <T> T recordFailure(Supplier<AuditEntry.AuditEntryBuilder> attempted, Supplier<T> action) {
+        try {
+            return action.get();
+        } catch (RuntimeException e) {
+            write(attempted.get().outcome(AuditOutcome.FAILED).reason(reason(e)).build());
+            throw e;
+        }
+    }
+
+    private AuditEntry.AuditEntryBuilder entry(SessionRef session, String operation) {
+        return entry(operation)
+                .engineId(session.getEngineId())
+                .group(session.getGroup())
+                .sessionId(session.getSessionId());
     }
 
     private AuditEntry.AuditEntryBuilder entry(String operation) {

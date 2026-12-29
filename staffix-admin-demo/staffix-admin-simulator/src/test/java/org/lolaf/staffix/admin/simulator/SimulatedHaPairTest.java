@@ -18,12 +18,16 @@ package org.lolaf.staffix.admin.simulator;
 import org.junit.jupiter.api.Test;
 import org.lolaf.staffix.api.ComponentProbeScope;
 import org.lolaf.staffix.api.alerting.ProbeId;
+import org.lolaf.staffix.api.components.ComponentDefinition;
 import org.lolaf.staffix.api.ha.HaAdmin;
 import org.lolaf.staffix.api.ha.HaSessionStatus;
 import org.lolaf.staffix.api.ha.HaStatus;
 import org.lolaf.staffix.api.ha.LeaderElection.Role;
 import org.lolaf.staffix.api.ha.SwitchoverOutcome;
-import org.lolaf.staffix.api.session.FixSession;
+import org.lolaf.staffix.api.session.FixSessionId;
+import org.lolaf.staffix.api.session.FixSessionProbeScope;
+import org.lolaf.staffix.api.session.FixSessionSettings;
+import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.time.Duration;
 import java.util.List;
@@ -63,14 +67,38 @@ class SimulatedHaPairTest {
     }
 
     @Test
-    void theStandbyRefusesSessionActionsAndHoldsItsSessionsDown() {
-        ticksUntil(10);
-        FixSession onStandby = second.getManagedFixSessions().getFirst();
+    void theStandbyRefusesAStoreElsewhereEvenWithTheLossOfMessagesAccepted() {
+        ComponentDefinition elsewhere = ComponentDefinition.of(FileMessageStoreSettings.builder().storageDirectoryPath("elsewhere").build());
+        ComponentDefinition samePlace = ComponentDefinition.of(FileMessageStoreSettings.builder().storageDirectoryPath("data/geneva-b/store").build());
 
-        assertThatThrownBy(() -> second.logonSession(onStandby.getFixSessionId()))
+        assertThatThrownBy(() -> second.replaceComponent(elsewhere, false, true))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("while this node follows").hasMessageContaining("acme.trading");
+        second.replaceComponent(samePlace, false, false);
+        first.replaceComponent(elsewhere, false, true);
+    }
+
+    @Test
+    void theStandbyListsNoSessionAndRefusesTheirActions() {
+        ticksUntil(10);
+        FixSessionId onLeader = first.getManagedFixSessions().getFirst().getFixSessionId();
+
+        assertThat(second.getManagedFixSessions()).isEmpty();
+        assertThat(second.getManagedFixSessionsSettings()).extracting(FixSessionSettings::getFixSessionId).contains(onLeader);
+        assertThatThrownBy(() -> second.logonSession(onLeader))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("does not lead");
+        assertThatThrownBy(() -> second.getIncomingSeqNum(onLeader))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("does not lead");
+        assertThatThrownBy(() -> second.getProbeStates(FixSessionProbeScope.of(onLeader))).isInstanceOf(IllegalArgumentException.class);
         assertThat(second.runningConfigs()).noneMatch(session -> session.loggedIn);
         assertThat(first.runningConfigs()).anyMatch(session -> session.loggedIn);
+    }
+
+    @Test
+    void aSwitchoverMovesTheListedSessionsToTheNewLeader() {
+        a.switchover();
+
+        assertThat(first.getManagedFixSessions()).isEmpty();
+        assertThat(second.getManagedFixSessions()).isNotEmpty();
     }
 
     @Test

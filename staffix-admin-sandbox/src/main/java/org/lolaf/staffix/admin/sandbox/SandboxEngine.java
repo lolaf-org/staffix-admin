@@ -22,6 +22,8 @@ import org.lolaf.staffix.alerting.slf4j.Slf4jAlertsPublisherSettings;
 import org.lolaf.staffix.api.FixAcceptorBuilder;
 import org.lolaf.staffix.api.FixEngine;
 import org.lolaf.staffix.api.FixEngineBuilder;
+import org.lolaf.staffix.api.ObjectRef;
+import org.lolaf.staffix.api.ObjectRegistry;
 import org.lolaf.staffix.api.FixInitiatorBuilder;
 import org.lolaf.staffix.api.FixInitiatorTarget;
 import org.lolaf.staffix.api.alerting.FixAlertsPublisherSettings;
@@ -29,6 +31,7 @@ import org.lolaf.staffix.api.application.FixApplication;
 import org.lolaf.staffix.api.ha.HaSettings;
 import org.lolaf.staffix.api.monitoring.FixMonitoringConstants;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
+import org.lolaf.staffix.api.pipeline.MessagesPipelineSettings;
 import org.lolaf.staffix.api.session.FixSession.FixSessionType;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionSettings;
@@ -37,12 +40,13 @@ import org.lolaf.staffix.api.session.FixSessionSettings.HaSessionSettings.Replic
 import org.lolaf.staffix.api.session.FixSessionSettings.SessionScheduleSettings;
 import org.lolaf.staffix.api.session.FixSessionsSettingsStore;
 import org.lolaf.staffix.api.session.FixSessionsSettingsStoreSettings;
-import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
 import org.lolaf.staffix.api.version.FixApplVerID;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 import org.lolaf.staffix.application.factories.simple.SimpleApplicationFactorySettings;
 import org.lolaf.staffix.monitoring.micrometer.otlp.OtlpMicrometerMonitoringManagerSettings;
+import org.lolaf.staffix.stores.components.memory.MemoryComponentsStoreSettings;
 import org.lolaf.staffix.stores.loggers.otlp.OtlpMessagesLoggerSettings;
+import org.lolaf.staffix.stores.messages.jdbc.JdbcMessageStoreSettings;
 import org.lolaf.staffix.stores.messages.memory.MemoryMessageStoreSettings;
 import org.lolaf.staffix.stores.sessions.jdbc.JdbcSessionsSettingsStoreSettings;
 import org.lolaf.staffix.stores.sessions.memory.MemorySessionsSettingsStoreSettings;
@@ -70,13 +74,21 @@ import java.util.function.Predicate;
 final class SandboxEngine {
 
     static final String METRICS = "metrics";
+    private static final ObjectRef<DataSource> MESSAGES = ObjectRef.of("messages", DataSource.class)
+            .describedAs("Sandbox database, messages schema").forComponents(JdbcMessageStoreSettings.class);
+    private static final ObjectRef<DataSource> SAME_MESSAGES = ObjectRef.of("messagesOtherName", DataSource.class)
+            .describedAs("The same database under another name").forComponents(JdbcMessageStoreSettings.class);
+    private static final ObjectRef<DataSource> SESSIONS = ObjectRef.of("sessions", DataSource.class)
+            .describedAs("Sandbox database, sessions' settings").forComponents(JdbcSessionsSettingsStoreSettings.class);
     private static final Duration CONNECTION_RETRY = Duration.ofSeconds(1);
+    private static final String APPLICATION_SETTING_VALUE = "sandbox";
 
     private final String engineId;
     private final SandboxSettings settings;
     private final Map<String, Acceptor> acceptors = new LinkedHashMap<>();
     private final List<Initiator> initiators = new ArrayList<>();
-    private FixMessagesStoreSettings messagesStore = MemoryMessageStoreSettings.builder().build();
+    private DataSource messagesDatabase;
+    private MessagesPipelineSettings messagesPipeline;
     private FixAlertsPublisherSettings alertsPublisher = Slf4jAlertsPublisherSettings.builder().build();
     private DataSource acceptorsSessionsDatabase;
     private Predicate<Session> sessionsInDatabase = session -> true;
@@ -159,8 +171,13 @@ final class SandboxEngine {
         return this;
     }
 
-    SandboxEngine messagesStore(FixMessagesStoreSettings store) {
-        messagesStore = store;
+    SandboxEngine messagesIn(DataSource database) {
+        messagesDatabase = database;
+        return this;
+    }
+
+    SandboxEngine messagesPipeline(MessagesPipelineSettings pipeline) {
+        messagesPipeline = pipeline;
         return this;
     }
 
@@ -204,8 +221,8 @@ final class SandboxEngine {
                                 .interval(Duration.ofSeconds(10))
                                 .build())
                         .build())
-                .highAvailability(highAvailability)
-                .fixMessagesStore(messagesStore)
+                .highAvailability(highAvailability);
+        MemoryComponentsStoreSettings.MemoryComponentsStoreSettingsBuilder components = MemoryComponentsStoreSettings.builder()
                 .fixAlertsPublisher(alertsPublisher)
                 .fixMessagesLogger(OtlpMessagesLoggerSettings.builder()
                         .otlpEndpointUrl(settings.otlpUrl())
@@ -225,6 +242,21 @@ final class SandboxEngine {
                         .rttLatencyEnabled(true)
                         .clockOffsetEnabled(true)
                         .build());
+        if (messagesDatabase == null) {
+            components.fixMessagesStore(MemoryMessageStoreSettings.builder().build());
+        } else {
+            builder.registerObject(MESSAGES, messagesDatabase);
+            builder.registerObject(SAME_MESSAGES, messagesDatabase);
+            components.fixMessagesStore(JdbcMessageStoreSettings.builder().dataSource(MESSAGES).build());
+        }
+        if (acceptorsSessionsDatabase != null) {
+            builder.registerObject(SESSIONS, acceptorsSessionsDatabase);
+        }
+        if (messagesPipeline != null) {
+            components.messagesPipeline(messagesPipeline);
+        }
+        SandboxObjects.register(builder);
+        builder.componentsStore(components.build());
         Map<String, List<String>> acceptorsStores = new LinkedHashMap<>();
         acceptors.forEach((instanceId, acceptor) -> {
             List<FixSessionSettings> inDatabase = new ArrayList<>();
@@ -238,7 +270,7 @@ final class SandboxEngine {
             if (acceptorsSessionsDatabase != null) {
                 builder.fixSessionsSettingsStore(seeded(JdbcSessionsSettingsStoreSettings.builder()
                         .instanceId(instanceId)
-                        .dataSource(acceptorsSessionsDatabase)
+                        .dataSource(SESSIONS)
                         .build(), inDatabase));
                 stores.add(instanceId);
             }
@@ -282,7 +314,7 @@ final class SandboxEngine {
      */
     private FixSessionsSettingsStoreSettings seeded(FixSessionsSettingsStoreSettings storeSettings,
                                                     List<FixSessionSettings> sessions) {
-        FixSessionsSettingsStore store = storeSettings.instance();
+        FixSessionsSettingsStore store = storeSettings.instance(ObjectRegistry.ofRefs(Map.of(SESSIONS, acceptorsSessionsDatabase)));
         store.bind(engineId);
         store.start();
         try {
@@ -322,7 +354,9 @@ final class SandboxEngine {
                         .replicationMode(session.replicationMode())
                         .syncAckLatencyEnabled(true)
                         .build())
-                .resetSeqNumOnLogon(session.resetSeqNumOnLogon());
+                // unset rather than false, which would refuse a reset asked from the console on the other side
+                .resetSeqNumOnLogon(session.resetSeqNumOnLogon() ? Boolean.TRUE : null);
+        session.application().getRequiredFixSessionSettings().forEach(setting -> settings.fixApplicationSessionSetting(setting, APPLICATION_SETTING_VALUE));
         if (session.windowClosed()) {
             settings.sessionScheduleSettings(openOnlyTheFirstMinuteOfToday());
         }

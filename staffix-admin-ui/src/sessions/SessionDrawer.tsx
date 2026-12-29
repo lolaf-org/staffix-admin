@@ -56,7 +56,7 @@ export function SessionDrawer() {
       {session.isPending && <Skeleton active />}
       {session.isError && <Alert type="error" title={session.error.message} />}
       {notLeading && <Alert type="info" title={notLeading} style={{ marginBottom: 12 }} />}
-      {session.isSuccess && (
+      {session.data && (
         <Tabs
           destroyOnHidden
           defaultActiveKey={initialTab}

@@ -17,18 +17,22 @@ package org.lolaf.staffix.admin.simulator;
 
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
+import org.lolaf.staffix.api.ObjectRef;
+import org.lolaf.staffix.api.ObjectRegistry;
 import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
+import org.lolaf.staffix.api.logging.LoggedMessageFilter;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
+import org.lolaf.staffix.api.msg.CoreMessageType;
 import org.lolaf.staffix.api.session.FixSession.FixSessionType;
 import org.lolaf.staffix.api.session.FixSessionDesiredState;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
+import org.lolaf.staffix.api.stores.StoredMessageFilter;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 import org.lolaf.staffix.monitoring.micrometer.otlp.OtlpMicrometerMonitoringManagerSettings;
 import org.lolaf.staffix.plugins.async.AsyncFixSessionsPluginSettings;
-import org.lolaf.staffix.stores.loggers.async.AsyncMessagesLoggerSettings;
 import org.lolaf.staffix.stores.loggers.otlp.OtlpMessagesLoggerSettings;
 import org.lolaf.staffix.stores.loggers.slf4j.Slf4jMessagesLoggerSettings;
 
@@ -41,9 +45,9 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Engines showing each case the console handles: initiators with backups, acceptors serving many groups,
- * sessions that drop, follow a session window or were logged out, and emitters of every shape (an OTLP logger, one
- * behind an async wrapper, one exporting nothing; monitoring plugins measuring more or less), and a high availability
- * pair with a disaster-recovery copy.
+ * sessions that drop, follow a session window or were logged out, and emitters of every shape (OTLP loggers to two
+ * collectors, one exporting nothing; monitoring plugins measuring more or less), and a high availability pair with a
+ * disaster-recovery copy.
  */
 @UtilityClass
 class SimulationScenario {
@@ -56,6 +60,17 @@ class SimulationScenario {
      * What every simulated session's application declares.
      */
     static final List<FixApplicationSessionSettingDescriptor> APPLICATION_SETTINGS = List.of(LOGON_PASSWORD, ACCOUNT);
+    /**
+     * The objects every simulated application registers, for components' settings to name.
+     */
+    static final ObjectRegistry OBJECTS = ObjectRegistry.ofRefs(Map.of(
+            ObjectRef.of("allButHeartbeatsLogged", LoggedMessageFilter.class).describedAs("Leaves heartbeats out"),
+            (LoggedMessageFilter) (messageType, eventType) -> CoreMessageType.HEARTBEAT.matches(messageType),
+            ObjectRef.of("applicationMessagesLogged", LoggedMessageFilter.class).describedAs("Leaves the session's own messages out")
+                    .forComponents(OtlpMessagesLoggerSettings.class),
+            (LoggedMessageFilter) (messageType, eventType) -> messageType.isAdmin(),
+            ObjectRef.of("allMessagesLogged", LoggedMessageFilter.class), LoggedMessageFilter.NONE,
+            ObjectRef.of("allMessagesStored", StoredMessageFilter.class), StoredMessageFilter.NONE));
 
     List<SimulatedEngine> engines() {
         SimulatedEngine genevaA = geneva("geneva-a");
@@ -119,14 +134,11 @@ class SimulationScenario {
         if (instanceId.startsWith("slf4j")) {
             return Slf4jMessagesLoggerSettings.builder().instanceId(instanceId).build();
         }
-        OtlpMessagesLoggerSettings otlp = OtlpMessagesLoggerSettings.builder()
+        return OtlpMessagesLoggerSettings.builder()
                 .instanceId(instanceId)
                 .otlpEndpointUrl(collector(instanceId))
                 .resourceAttribute("service.name", "staffix-admin-simulator")
                 .build();
-        return instanceId.startsWith("clients")
-                ? AsyncMessagesLoggerSettings.builder().instanceId(instanceId).wrappedLoggerSettings(otlp).build()
-                : otlp;
     }
 
     private static FixSessionsPluginSettings<?> monitoring(String instanceId) {

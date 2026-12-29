@@ -37,7 +37,8 @@ The session's identity, desired state and sequence numbers, and its controls (wr
 - **Log on** and **Log out**. A session logged out by an operator stays out until logged on again.
 - **Set seq nums**: the next incoming and outgoing sequence numbers.
 - **Sequence reset**: in session (Logon with ResetSeqNumFlag=Y over the live connection), logout then logon with reset
-  (initiators only), or local only, which breaks the session unless the peer does the same.
+  (initiators only), or local only, which breaks the session unless the peer does the same. When the peer refuses each
+  logon with "MsgSeqNum too low", use logout then logon: the next logon carries the reset.
 - **Configs** of an initiator with backups: switch to another target; the selected one is logged out first.
 - **Remove session**, for an acceptor session kept in a session settings store. It stops the session: if logged on,
   it is logged out and disconnected.
@@ -68,12 +69,20 @@ whether to restart it now (it is logged out and disconnected, then reconnects) o
 connects. Until then the session's box, its status and this tab say it runs on its previous settings. Changing a
 session's id always restarts it.
 
-- The factory, application, store, logger and plugins are picked from what the engine has. A value it does not know
-  is shown and flagged, and the engine refuses it at save.
+- A value the schema refuses, such as one out of bounds, is flagged under its field as it is typed.
+- The factory, application, store, logger, messages pipeline, alerts publisher and plugins are picked from what the engine has. A value
+  it does not know is shown and flagged, and the engine refuses it at save. The messages pipeline is what stores
+  and logs the session's messages, on the session's own thread or
+  [off it](https://staffix.lolaf.org/stores-and-loggers/#taking-io-off-the-session-thread).
 - Application settings the session's application declares are listed with their descriptions. A secret one is typed
-  blind, and left empty keeps its value. Certificates stay as the engine's files configure them.
-- A field a session file sets through a `${...}` placeholder keeps it when its value is not changed; changing it is
-  refused, as its source owns it.
+  blind, and left empty keeps its value; the bin beside it removes the value. Certificates stay as the engine's files configure them.
+- Any setting can be read from elsewhere through a placeholder such as `${env:NAME}` or `${sysprop:NAME}`: type it in a text field, or
+  point at a field of another type and use the "Use a placeholder" button that shows above it. The field then shows the
+  placeholder, not the value it resolves to. Replace it by another placeholder or by a plain value, or clear it to go
+  back to the default: the form then warns that the setting no longer follows the environment variable or property. A
+  value equal to what the placeholder resolves to is no change, and keeps it. The engine refuses a plain value for a
+  secret, which its store would save in clear. A secret whose placeholder has a default stays hidden, as the default may
+  be the secret.
 - A store backed by files keeps the change. One held in memory loses it when the engine restarts, as the tab says.
 - Every change is audited by the names of the fields it changed, never their values.
 

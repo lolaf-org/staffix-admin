@@ -26,9 +26,9 @@ import java.util.TreeSet;
  * never hold one.
  */
 @UtilityClass
-class SettingsChanges {
+public class SettingsChanges {
 
-    static String describe(JsonNode before, JsonNode after) {
+    public static String describe(JsonNode before, JsonNode after) {
         Set<String> changed = new TreeSet<>();
         collect(before, after, "", changed);
         return changed.isEmpty() ? "no change" : "changed " + String.join(", ", changed);

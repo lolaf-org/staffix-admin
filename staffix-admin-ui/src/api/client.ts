@@ -36,12 +36,21 @@ export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401
 }
 
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
+/**
+ * The engine understood but cannot do it as it stands.
+ */
+export function isConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409
+}
+
 /**
  * Metrics or logs of an engine no connector serves: a state to show, not a failure.
  */
-export function isNotCollected(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404
-}
+export const isNotCollected = isNotFound
 
 export function csrfHeader(): Record<string, string> {
   const token = document.cookie

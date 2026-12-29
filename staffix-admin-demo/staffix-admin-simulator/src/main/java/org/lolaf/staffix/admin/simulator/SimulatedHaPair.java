@@ -27,7 +27,9 @@ import org.lolaf.staffix.api.ha.SwitchoverOutcome;
 import org.lolaf.staffix.api.session.FixSession.FixSessionType;
 import org.lolaf.staffix.api.session.FixSessionId;
 import org.lolaf.staffix.api.session.FixSessionSettings.HaSessionSettings.ReplicationMode;
+import org.lolaf.staffix.ha.ReplicationHaSettings;
 
+import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -203,6 +205,19 @@ final class SimulatedHaPair {
 
         String nodeId() {
             return nodeId;
+        }
+
+        ReplicationHaSettings settings() {
+            ReplicationHaSettings.ReplicationHaSettingsBuilder<?, ?> settings = ReplicationHaSettings.builder()
+                    .pairName(pairName)
+                    .clusterName(pairName)
+                    .nodeId(nodeId)
+                    .syncFollower(nodes[0].nodeId)
+                    .syncFollower(nodes[1].nodeId);
+            for (Node node : nodes) {
+                settings.peer(node.nodeId, InetSocketAddress.createUnresolved(node.engine.getInstanceId(), 17101));
+            }
+            return settings.build();
         }
 
         /**
