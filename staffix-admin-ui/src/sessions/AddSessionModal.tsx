@@ -102,14 +102,18 @@ export function AddSessionModal({ engineId, open, onClose, groups }: Props) {
     group.sessions.filter((session) => session.type === 'ACCEPTOR').map((session) => ({ group: group.group, sessionId: session.id })),
   )
 
+  // closed meanwhile, the dialog could not show why the engine refused
+  const closeUnlessAdding = () => { if (!add.isPending) onClose() }
+
   return (
     <Modal
       title={`New acceptor session on ${engineId}`}
       open={open}
-      onCancel={onClose}
+      onCancel={closeUnlessAdding}
       onOk={save}
       okText="Add"
       okButtonProps={{ loading: add.isPending, disabled: !store || copy.isPending }}
+      cancelButtonProps={{ disabled: add.isPending }}
       width={900}
       destroyOnHidden
     >

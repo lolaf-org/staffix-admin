@@ -50,9 +50,12 @@ export function AddComponentModal({ engineId, kind, title, stores, onClose }: Pr
     if (complete) add.mutate({ store: store!, document: complete }, { onSuccess: onClose })
   }
 
+  // closed meanwhile, the dialog could not show why the engine refused
+  const closeUnlessAdding = () => { if (!add.isPending) onClose() }
+
   return (
-    <Modal title={`${title}: add to ${engineId}`} open onCancel={onClose} onOk={save} okText="Add" width={900}
-           okButtonProps={{ loading: add.isPending, disabled: !store || !schema }}>
+    <Modal title={`${title}: add to ${engineId}`} open onCancel={closeUnlessAdding} onOk={save} okText="Add" width={900}
+           okButtonProps={{ loading: add.isPending, disabled: !store || !schema }} cancelButtonProps={{ disabled: add.isPending }}>
       {!types.data ? (types.error ? <Alert type="error" title={types.error.message} /> : <Skeleton active />) : (
         <Flex vertical gap={12} inert={add.isPending}>
           <Form layout="vertical" component="div">
