@@ -130,6 +130,9 @@ Every engine registers several log filters, store filters and log obfuscators, a
 source under two names (`SandboxObjects`, `SandboxEngine`), for the console to offer in its Components tab. Not all are
 described, and some are for one component only.
 
+`alpha-bank`'s `venue-x.drop-copy` session has a secret application setting, `logon.password`, which nothing reads: the
+console masks it, and does not copy it to a session started from that one.
+
 Both sides of each connection are separate engines: switching `alpha-bank`'s `venue-x.trading` to its backup turns
 it red, and logging a session out on one side shows the other side lose it.
 

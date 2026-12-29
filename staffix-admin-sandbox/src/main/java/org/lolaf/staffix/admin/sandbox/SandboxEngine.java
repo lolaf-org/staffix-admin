@@ -81,6 +81,7 @@ final class SandboxEngine {
     private static final ObjectRef<DataSource> SESSIONS = ObjectRef.of("sessions", DataSource.class)
             .describedAs("Sandbox database, sessions' settings").forComponents(JdbcSessionsSettingsStoreSettings.class);
     private static final Duration CONNECTION_RETRY = Duration.ofSeconds(1);
+    private static final String APPLICATION_SETTING_VALUE = "sandbox";
 
     private final String engineId;
     private final SandboxSettings settings;
@@ -354,6 +355,7 @@ final class SandboxEngine {
                         .syncAckLatencyEnabled(true)
                         .build())
                 .resetSeqNumOnLogon(session.resetSeqNumOnLogon());
+        session.application().getRequiredFixSessionSettings().forEach(setting -> settings.fixApplicationSessionSetting(setting, APPLICATION_SETTING_VALUE));
         if (session.windowClosed()) {
             settings.sessionScheduleSettings(openOnlyTheFirstMinuteOfToday());
         }

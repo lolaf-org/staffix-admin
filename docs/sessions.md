@@ -37,7 +37,8 @@ The session's identity, desired state and sequence numbers, and its controls (wr
 - **Log on** and **Log out**. A session logged out by an operator stays out until logged on again.
 - **Set seq nums**: the next incoming and outgoing sequence numbers.
 - **Sequence reset**: in session (Logon with ResetSeqNumFlag=Y over the live connection), logout then logon with reset
-  (initiators only), or local only, which breaks the session unless the peer does the same.
+  (initiators only), or local only, which breaks the session unless the peer does the same. When the peer refuses each
+  logon with "MsgSeqNum too low", use logout then logon: the next logon carries the reset.
 - **Configs** of an initiator with backups: switch to another target; the selected one is logged out first.
 - **Remove session**, for an acceptor session kept in a session settings store. It stops the session: if logged on,
   it is logged out and disconnected.

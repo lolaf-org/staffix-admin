@@ -68,7 +68,7 @@ public final class SandboxApplication {
                 .initiator("venue-y-market-data",
                         new Target(Session.of("venue-y", "market-data", "ALPHA_MD", "VENY", new Listener(MessageTypes.News)), VENUE_Y_PORTS))
                 .acceptor("drop-copy-gateway", ALPHA_BANK_PORT,
-                        Session.of("venue-x", "drop-copy", "ALPHA", "VENX_DC", new Listener(MessageTypes.News, MessageTypes.ExecutionReport)));
+                        Session.of("venue-x", "drop-copy", "ALPHA", "VENX_DC", new Listener(List.of(Traffic.LOGON_PASSWORD), MessageTypes.News, MessageTypes.ExecutionReport)));
 
         DropCopy venueXDropCopy = new DropCopy(traffic, newsInterval);
         SandboxDatabase venueXDatabase = new SandboxDatabase(settings, "venue_x");
