@@ -19,13 +19,13 @@ import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
 import org.lolaf.primos.ClusterConfig;
 import org.lolaf.primos.Peer;
+import org.lolaf.replicos.EncryptionMode;
+import org.lolaf.replicos.ReplicationEncryptionSettings;
 import org.lolaf.staffix.admin.sandbox.SandboxEngine.Session;
 import org.lolaf.staffix.admin.sandbox.Traffic.Publisher;
 import org.lolaf.staffix.admin.sandbox.Traffic.Quoter;
-import org.lolaf.staffix.api.InstanceProvider;
+import org.lolaf.staffix.api.components.ComponentSettings;
 import org.lolaf.staffix.api.session.FixSessionSettings.HaSessionSettings.ReplicationMode;
-import org.lolaf.replicos.EncryptionMode;
-import org.lolaf.replicos.ReplicationEncryptionSettings;
 import org.lolaf.staffix.ha.ReplicationHaSettings;
 import org.lolaf.staffix.ha.primos.PrimosLeaderElectionSettings;
 import org.lolaf.staffix.pipeline.async.AsyncMessagesPipelineSettings;
@@ -120,7 +120,7 @@ public class SandboxHaNode {
                 .nodeId(String.valueOf(nodeId))
                 .syncFollowers(SYNC_FOLLOWERS)
                 .monitoringInstanceId(SandboxEngine.METRICS)
-                .alertsPublisherInstanceId(InstanceProvider.DEFAULT_INSTANCE_ID)
+                .alertsPublisherInstanceId(ComponentSettings.DEFAULT_INSTANCE_ID)
                 .leaderElection(PrimosLeaderElectionSettings.builder()
                         .cluster(cluster.witness(Peer.witness(Peer.MAX_ID, HOST, WITNESS_PORT)).build())
                         .stateDirectory(directory.resolve("primos"))

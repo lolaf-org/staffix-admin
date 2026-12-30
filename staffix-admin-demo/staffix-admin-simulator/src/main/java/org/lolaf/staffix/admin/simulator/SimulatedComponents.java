@@ -16,11 +16,11 @@
 package org.lolaf.staffix.admin.simulator;
 
 import lombok.Value;
-import org.lolaf.staffix.api.InstanceProvider;
 import org.lolaf.staffix.api.ObjectRegistry;
 import org.lolaf.staffix.api.alerting.FixAlertsPublisherSettings;
 import org.lolaf.staffix.api.components.ComponentDefinition;
-import org.lolaf.staffix.api.components.EngineComponent;
+import org.lolaf.staffix.api.components.ComponentSettings;
+import org.lolaf.staffix.api.components.StoredComponentDefinition;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
@@ -46,22 +46,22 @@ final class SimulatedComponents {
     static final String STORE = "simulated";
 
     private final ObjectRegistry objects;
-    private final List<EngineComponent> components;
+    private final List<StoredComponentDefinition> components;
 
-    SimulatedComponents(List<? extends InstanceProvider<?>> settings, ObjectRegistry objects) {
+    SimulatedComponents(List<? extends ComponentSettings<?>> settings, ObjectRegistry objects) {
         this.objects = objects;
         this.components = new CopyOnWriteArrayList<>(settings.stream().map(each -> SimulatedComponent.of(ComponentDefinition.of(each))).toList());
     }
 
-    List<EngineComponent> all() {
+    List<StoredComponentDefinition> all() {
         return List.copyOf(components);
     }
 
     <S> Stream<S> settingsOf(Class<S> kind) {
-        return components.stream().map(EngineComponent::getSettings).filter(kind::isInstance).map(kind::cast);
+        return components.stream().map(StoredComponentDefinition::getSettings).filter(kind::isInstance).map(kind::cast);
     }
 
-    static boolean chooses(FixSessionSettings session, InstanceProvider<?> component) {
+    static boolean chooses(FixSessionSettings session, ComponentSettings<?> component) {
         return choices(session, component).stream().anyMatch(choice -> choice.test(component));
     }
 
@@ -86,7 +86,7 @@ final class SimulatedComponents {
      */
     void replace(ComponentDefinition replacement, boolean acceptMessagesLoss, boolean standby, Collection<FixSessionSettings> sessions) {
         requireValid(replacement);
-        EngineComponent current = require(replacement);
+        StoredComponentDefinition current = require(replacement);
         List<String> users = namesOfThoseChoosing(current, sessions);
         boolean mayLoseMessages = current.getSettings() instanceof FixMessagesStoreSettings && !users.isEmpty()
                 && !isSameStorage(current.getSettings(), replacement.getSettings());
@@ -107,7 +107,7 @@ final class SimulatedComponents {
      * @param running  as they run, which differs while a change is pending
      */
     void remove(ComponentDefinition removed, Collection<FixSessionSettings> sessions, Collection<FixSessionSettings> running) {
-        EngineComponent current = require(removed);
+        StoredComponentDefinition current = require(removed);
         List<String> users = namesOfThoseChoosing(current, sessions);
         if (!users.isEmpty()) {
             throw new IllegalStateException("Cannot remove " + describe(current) + ", which these name: " + users);
@@ -123,7 +123,7 @@ final class SimulatedComponents {
         components.remove(current);
     }
 
-    private static List<Predicate<InstanceProvider<?>>> choices(FixSessionSettings session, InstanceProvider<?> ofTheKindOf) {
+    private static List<Predicate<ComponentSettings<?>>> choices(FixSessionSettings session, ComponentSettings<?> ofTheKindOf) {
         return switch (ofTheKindOf) {
             case FixMessagesStoreSettings store -> List.of(named(session.getFixMessageStoreInstanceId()));
             case FixMessagesLoggerSettings logger -> List.of(named(session.getFixMessageLoggerInstanceId()));
@@ -136,11 +136,11 @@ final class SimulatedComponents {
         };
     }
 
-    private static Predicate<InstanceProvider<?>> named(String instanceId) {
+    private static Predicate<ComponentSettings<?>> named(String instanceId) {
         return component -> component.getInstanceId().equals(instanceId);
     }
 
-    private static boolean isSameStorage(InstanceProvider<?> current, InstanceProvider<?> replacement) {
+    private static boolean isSameStorage(ComponentSettings<?> current, ComponentSettings<?> replacement) {
         return current instanceof FileMessageStoreSettings files && replacement instanceof FileMessageStoreSettings others
                 && files.getStorageDirectoryPath().equals(others.getStorageDirectoryPath());
     }
@@ -150,7 +150,7 @@ final class SimulatedComponents {
     }
 
     private void requireValid(ComponentDefinition definition) {
-        InstanceProvider<?> settings = definition.getSettings();
+        ComponentSettings<?> settings = definition.getSettings();
         List<String> refused = Stream.concat(SettingsConstraints.violations(settings, definition.getPlaceholders()).stream(),
                 SettingsConstraints.unusableObjects(settings, definition.getPlaceholders(), objects).stream()).toList();
         if (!refused.isEmpty()) {
@@ -159,11 +159,11 @@ final class SimulatedComponents {
         }
     }
 
-    private Optional<EngineComponent> find(ComponentDefinition definition) {
+    private Optional<StoredComponentDefinition> find(ComponentDefinition definition) {
         return components.stream().filter(component -> component.isSameComponent(definition)).findFirst();
     }
 
-    private EngineComponent require(ComponentDefinition definition) {
+    private StoredComponentDefinition require(ComponentDefinition definition) {
         return find(definition).orElseThrow(() -> new IllegalArgumentException("The engine has no " + describe(definition)));
     }
 
@@ -184,8 +184,8 @@ final class SimulatedComponents {
     }
 
     @Value
-    private static class SimulatedComponent implements EngineComponent {
-        InstanceProvider<?> settings;
+    private static class SimulatedComponent implements StoredComponentDefinition {
+        ComponentSettings<?> settings;
         Optional<String> document;
         Map<String, String> placeholders;
 

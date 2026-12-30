@@ -16,7 +16,7 @@
 package org.lolaf.staffix.admin.server.sessions;
 
 import org.junit.jupiter.api.Test;
-import org.lolaf.staffix.api.InstanceProvider;
+import org.lolaf.staffix.api.components.ComponentSettings;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 
 import java.beans.Introspector;
@@ -40,6 +40,6 @@ class StaffixSessionComponentFieldsTest {
 
     @Test
     void takesAnUnsetIdAsStaffixDoes() {
-        assertThat(InstanceProvider.DEFAULT_INSTANCE_ID).isEqualTo("default");
+        assertThat(ComponentSettings.DEFAULT_INSTANCE_ID).isEqualTo("default");
     }
 }

@@ -19,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 import org.lolaf.staffix.admin.http.HttpAdminApiSettings;
 import org.lolaf.staffix.api.ComponentProbeScope;
 import org.lolaf.staffix.api.FixInitiatorTarget;
-import org.lolaf.staffix.api.InstanceProvider;
 import org.lolaf.staffix.api.ObjectRef;
 import org.lolaf.staffix.api.admin.AdminApi;
 import org.lolaf.staffix.api.admin.FixAcceptorSessions;
@@ -32,10 +31,11 @@ import org.lolaf.staffix.api.alerting.ProbeScope;
 import org.lolaf.staffix.api.alerting.ProbeState;
 import org.lolaf.staffix.api.alerting.ProbesListener;
 import org.lolaf.staffix.api.alerting.ScopedProbeState;
-import org.lolaf.staffix.api.components.ComponentDefinition;
-import org.lolaf.staffix.api.components.EngineComponent;
-import org.lolaf.staffix.api.ha.HaAdmin;
 import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
+import org.lolaf.staffix.api.components.ComponentDefinition;
+import org.lolaf.staffix.api.components.ComponentSettings;
+import org.lolaf.staffix.api.components.StoredComponentDefinition;
+import org.lolaf.staffix.api.ha.HaAdmin;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
 import org.lolaf.staffix.api.monitoring.FixMeterDescriptor;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringContext;
@@ -91,7 +91,7 @@ final class SimulatedEngine implements AdminApi {
                     List<FixSessionsPluginSettings<?>> plugins) {
         this.engineId = engineId;
         this.connections = new ArrayList<>(connections);
-        List<InstanceProvider<?>> declared = new ArrayList<>(loggers);
+        List<ComponentSettings<?>> declared = new ArrayList<>(loggers);
         declared.addAll(plugins);
         declared.add(FileMessageStoreSettings.builder().storageDirectoryPath("data/" + engineId + "/store").build());
         this.components = new SimulatedComponents(declared, SimulationScenario.OBJECTS);
@@ -391,8 +391,8 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public synchronized List<InstanceProvider<?>> getComponentsSettings() {
-        List<InstanceProvider<?>> settings = getChangeableComponents().stream().map(EngineComponent::getSettings)
+    public synchronized List<ComponentSettings<?>> getComponentsSettings() {
+        List<ComponentSettings<?>> settings = getChangeableComponents().stream().map(StoredComponentDefinition::getSettings)
                 .collect(Collectors.toCollection(ArrayList::new));
         if (adminApi != null) {
             settings.add(adminApi);
@@ -404,7 +404,7 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public List<EngineComponent> getChangeableComponents() {
+    public List<StoredComponentDefinition> getChangeableComponents() {
         return components.all();
     }
 
@@ -573,11 +573,11 @@ final class SimulatedEngine implements AdminApi {
     public FixSessionComponents getFixSessionComponents() {
         FixSessionComponents.FixSessionComponentsBuilder names = FixSessionComponents.builder()
                 .applicationFactory(FixSessionComponents.ApplicationFactory.builder()
-                        .instanceId(InstanceProvider.DEFAULT_INSTANCE_ID)
-                        .applicationId(InstanceProvider.DEFAULT_INSTANCE_ID)
+                        .instanceId(ComponentSettings.DEFAULT_INSTANCE_ID)
+                        .applicationId(ComponentSettings.DEFAULT_INSTANCE_ID)
                         .applicationId("drop-copy")
                         .build())
-                .messagesPipeline(InstanceProvider.DEFAULT_INSTANCE_ID);
+                .messagesPipeline(ComponentSettings.DEFAULT_INSTANCE_ID);
         components.settingsOf(FixMessagesStoreSettings.class).forEach(store -> names.messagesStore(store.getInstanceId()));
         components.settingsOf(FixMessagesLoggerSettings.class).forEach(logger -> names.messagesLogger(logger.getInstanceId()));
         components.settingsOf(FixAlertsPublisherSettings.class).forEach(publisher -> names.alertsPublisher(publisher.getInstanceId()));
