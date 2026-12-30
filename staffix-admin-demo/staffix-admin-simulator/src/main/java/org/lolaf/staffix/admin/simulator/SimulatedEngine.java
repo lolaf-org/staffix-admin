@@ -404,12 +404,12 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public List<StoredComponentDefinition> getChangeableComponents() {
+    public List<StoredComponentDefinition<?>> getChangeableComponents() {
         return components.all();
     }
 
     @Override
-    public synchronized List<FixSessionId> getSessionsUsing(ComponentDefinition component) {
+    public synchronized List<FixSessionId> getSessionsUsing(ComponentDefinition<?> component) {
         return connections.stream()
                 .map(connection -> connection.main().storedSettings())
                 .filter(settings -> SimulatedComponents.chooses(settings, component.getSettings()))
@@ -419,7 +419,7 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public boolean isUsedByHighAvailability(ComponentDefinition component) {
+    public boolean isUsedByHighAvailability(ComponentDefinition<?> component) {
         return false;
     }
 
@@ -447,20 +447,20 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public synchronized void addComponent(String componentsStoreInstanceId, ComponentDefinition component) {
+    public synchronized void addComponent(String componentsStoreInstanceId, ComponentDefinition<?> component) {
         requireKnownComponentsStore(componentsStoreInstanceId);
         components.add(component, storedSettings());
         applyChangeOf(component, false);
     }
 
     @Override
-    public synchronized void replaceComponent(ComponentDefinition component, boolean restartLiveSessions, boolean acceptMessagesLoss) {
+    public synchronized void replaceComponent(ComponentDefinition<?> component, boolean restartLiveSessions, boolean acceptMessagesLoss) {
         components.replace(component, acceptMessagesLoss, standby, storedSettings());
         applyChangeOf(component, restartLiveSessions);
     }
 
     @Override
-    public synchronized void removeComponent(ComponentDefinition component) {
+    public synchronized void removeComponent(ComponentDefinition<?> component) {
         components.remove(component, storedSettings(), getManagedFixSessionsSettings());
         monitoring.use(plugins());
     }
@@ -469,7 +469,7 @@ final class SimulatedEngine implements AdminApi {
         return connections.stream().map(connection -> connection.main().storedSettings()).toList();
     }
 
-    private void applyChangeOf(ComponentDefinition component, boolean restart) {
+    private void applyChangeOf(ComponentDefinition<?> component, boolean restart) {
         monitoring.use(plugins());
         connections.stream()
                 .filter(connection -> SimulatedComponents.chooses(connection.main().storedSettings(), component.getSettings()))

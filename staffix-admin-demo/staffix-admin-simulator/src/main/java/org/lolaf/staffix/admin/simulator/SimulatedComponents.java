@@ -25,7 +25,6 @@ import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
-import org.lolaf.staffix.components.document.ComponentDocuments;
 import org.lolaf.staffix.settings.constraints.SettingsConstraints;
 import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
@@ -46,14 +45,14 @@ final class SimulatedComponents {
     static final String STORE = "simulated";
 
     private final ObjectRegistry objects;
-    private final List<StoredComponentDefinition> components;
+    private final List<StoredComponentDefinition<?>> components;
 
     SimulatedComponents(List<? extends ComponentSettings<?>> settings, ObjectRegistry objects) {
         this.objects = objects;
         this.components = new CopyOnWriteArrayList<>(settings.stream().map(each -> SimulatedComponent.of(ComponentDefinition.of(each))).toList());
     }
 
-    List<StoredComponentDefinition> all() {
+    List<StoredComponentDefinition<?>> all() {
         return List.copyOf(components);
     }
 
@@ -65,16 +64,16 @@ final class SimulatedComponents {
         return choices(session, component).stream().anyMatch(choice -> choice.test(component));
     }
 
-    void add(ComponentDefinition added, Collection<FixSessionSettings> sessions) {
+    void add(ComponentDefinition<?> added, Collection<FixSessionSettings> sessions) {
         requireValid(added);
         if (find(added).isPresent()) {
-            throw new IllegalStateException("The engine already has " + describe(added));
+            throw new IllegalStateException("The engine already has " + added.getSettings().describe());
         }
         if (isFirstOfItsKind(added)) {
             List<String> namingAnother = names(sessions.stream()
                     .filter(session -> !choices(session, added.getSettings()).stream().allMatch(choice -> choice.test(added.getSettings()))));
             if (!namingAnother.isEmpty()) {
-                throw new IllegalStateException(describe(added) + " would be the engine's first " + kindOf(added)
+                throw new IllegalStateException(added.getSettings().describe() + " would be the engine's first " + added.getSettings().kind()
                         + ", and these name another one, ignored until now: " + namingAnother);
             }
         }
@@ -84,19 +83,19 @@ final class SimulatedComponents {
     /**
      * @param standby whether the engine follows, the sessions' messages then going to the current store from the leader
      */
-    void replace(ComponentDefinition replacement, boolean acceptMessagesLoss, boolean standby, Collection<FixSessionSettings> sessions) {
+    void replace(ComponentDefinition<?> replacement, boolean acceptMessagesLoss, boolean standby, Collection<FixSessionSettings> sessions) {
         requireValid(replacement);
-        StoredComponentDefinition current = require(replacement);
+        StoredComponentDefinition<?> current = require(replacement);
         List<String> users = namesOfThoseChoosing(current, sessions);
         boolean mayLoseMessages = current.getSettings() instanceof FixMessagesStoreSettings && !users.isEmpty()
                 && !isSameStorage(current.getSettings(), replacement.getSettings());
         if (mayLoseMessages && standby) {
-            throw new IllegalStateException("Cannot replace " + describe(current) + " by one that does not store in a place known to be the"
+            throw new IllegalStateException("Cannot replace " + current.getSettings().describe() + " by one that does not store in a place known to be the"
                     + " same while this node follows: the leader's messages would still go to the old one, and a failover would run these"
                     + " sessions without them: " + users);
         }
         if (mayLoseMessages && !acceptMessagesLoss) {
-            throw new IllegalStateException("Replacing " + describe(current) + " may lose the stored messages and sequence numbers of its"
+            throw new IllegalStateException("Replacing " + current.getSettings().describe() + " may lose the stored messages and sequence numbers of its"
                     + " sessions, as the new one does not store in the same place: " + users);
         }
         components.set(components.indexOf(current), SimulatedComponent.of(replacement));
@@ -106,18 +105,18 @@ final class SimulatedComponents {
      * @param sessions as their store has them
      * @param running  as they run, which differs while a change is pending
      */
-    void remove(ComponentDefinition removed, Collection<FixSessionSettings> sessions, Collection<FixSessionSettings> running) {
-        StoredComponentDefinition current = require(removed);
+    void remove(ComponentDefinition<?> removed, Collection<FixSessionSettings> sessions, Collection<FixSessionSettings> running) {
+        StoredComponentDefinition<?> current = require(removed);
         List<String> users = namesOfThoseChoosing(current, sessions);
         if (!users.isEmpty()) {
-            throw new IllegalStateException("Cannot remove " + describe(current) + ", which these name: " + users);
+            throw new IllegalStateException("Cannot remove " + current.getSettings().describe() + ", which these name: " + users);
         }
         if (current.getSettings() instanceof FixMessagesStoreSettings && settingsOf(FixMessagesStoreSettings.class).count() == 1) {
-            throw new IllegalStateException("Cannot remove " + describe(current) + ": the engine does not start without a " + kindOf(current));
+            throw new IllegalStateException("Cannot remove " + current.getSettings().describe() + ": the engine does not start without a " + current.getSettings().kind());
         }
         List<String> stillOnIt = namesOfThoseChoosing(current, running);
         if (!stillOnIt.isEmpty()) {
-            throw new IllegalStateException("Cannot remove " + describe(current) + ", which these sessions still run on, although their"
+            throw new IllegalStateException("Cannot remove " + current.getSettings().describe() + ", which these sessions still run on, although their"
                     + " settings no longer name it: " + stillOnIt);
         }
         components.remove(current);
@@ -145,11 +144,11 @@ final class SimulatedComponents {
                 && files.getStorageDirectoryPath().equals(others.getStorageDirectoryPath());
     }
 
-    private boolean isFirstOfItsKind(ComponentDefinition added) {
-        return components.stream().noneMatch(component -> kindOf(component).equals(kindOf(added)));
+    private boolean isFirstOfItsKind(ComponentDefinition<?> added) {
+        return components.stream().noneMatch(component -> component.getSettings().kind().equals(added.getSettings().kind()));
     }
 
-    private void requireValid(ComponentDefinition definition) {
+    private void requireValid(ComponentDefinition<?> definition) {
         ComponentSettings<?> settings = definition.getSettings();
         List<String> refused = Stream.concat(SettingsConstraints.violations(settings, definition.getPlaceholders()).stream(),
                 SettingsConstraints.unusableObjects(settings, definition.getPlaceholders(), objects).stream()).toList();
@@ -159,15 +158,15 @@ final class SimulatedComponents {
         }
     }
 
-    private Optional<StoredComponentDefinition> find(ComponentDefinition definition) {
-        return components.stream().filter(component -> component.isSameComponent(definition)).findFirst();
+    private Optional<StoredComponentDefinition<?>> find(ComponentDefinition<?> definition) {
+        return components.stream().filter(component -> component.getSettings().isSameComponent(definition.getSettings())).findFirst();
     }
 
-    private StoredComponentDefinition require(ComponentDefinition definition) {
-        return find(definition).orElseThrow(() -> new IllegalArgumentException("The engine has no " + describe(definition)));
+    private StoredComponentDefinition<?> require(ComponentDefinition<?> definition) {
+        return find(definition).orElseThrow(() -> new IllegalArgumentException("The engine has no " + definition.getSettings().describe()));
     }
 
-    private static List<String> namesOfThoseChoosing(ComponentDefinition component, Collection<FixSessionSettings> sessions) {
+    private static List<String> namesOfThoseChoosing(ComponentDefinition<?> component, Collection<FixSessionSettings> sessions) {
         return names(sessions.stream().filter(session -> chooses(session, component.getSettings())));
     }
 
@@ -175,22 +174,14 @@ final class SimulatedComponents {
         return sessions.map(session -> session.getFixSessionId().getQualifiedName()).sorted().toList();
     }
 
-    private static String kindOf(ComponentDefinition component) {
-        return ComponentDocuments.getKind(component.getSettings());
-    }
-
-    private static String describe(ComponentDefinition component) {
-        return kindOf(component) + " '" + component.getSettings().getInstanceId() + "'";
-    }
-
     @Value
-    private static class SimulatedComponent implements StoredComponentDefinition {
-        ComponentSettings<?> settings;
+    private static class SimulatedComponent<S extends ComponentSettings<?>> implements StoredComponentDefinition<S> {
+        S settings;
         Optional<String> document;
         Map<String, String> placeholders;
 
-        static SimulatedComponent of(ComponentDefinition definition) {
-            return new SimulatedComponent(definition.getSettings(), definition.getDocument(), definition.getPlaceholders());
+        static <S extends ComponentSettings<?>> StoredComponentDefinition<S> of(ComponentDefinition<S> definition) {
+            return new SimulatedComponent<>(definition.getSettings(), definition.getDocument(), definition.getPlaceholders());
         }
 
         @Override
