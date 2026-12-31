@@ -25,7 +25,7 @@ import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
-import org.lolaf.staffix.settings.constraints.SettingsConstraints;
+import org.lolaf.staffix.settings.constraints.SettingsChecker;
 import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.util.Collection;
@@ -150,8 +150,8 @@ final class SimulatedComponents {
 
     private void requireValid(ComponentDefinition<?> definition) {
         ComponentSettings<?> settings = definition.getSettings();
-        List<String> refused = Stream.concat(SettingsConstraints.violations(settings, definition.getPlaceholders()).stream(),
-                SettingsConstraints.unusableObjects(settings, definition.getPlaceholders(), objects).stream()).toList();
+        List<String> refused = Stream.concat(SettingsChecker.violations(settings, definition.getPlaceholders()).stream(),
+                SettingsChecker.unusableObjects(settings, definition.getPlaceholders(), objects).stream()).toList();
         if (!refused.isEmpty()) {
             throw new IllegalArgumentException("Invalid component settings: " + settings.getClass().getSimpleName() + " '"
                     + settings.getInstanceId() + "': " + String.join("; ", refused));
