@@ -76,7 +76,7 @@ export function ComponentEditor({ componentRef, sessions, settings }: Props) {
     if (sessions > 0) setToSave(complete)
     else write(complete, false)
   }
-  const tryIt = () => {
+  const runTest = () => {
     const complete = check(schema!, schemaOf)
     if (complete) test.mutate(complete)
   }
@@ -87,7 +87,7 @@ export function ComponentEditor({ componentRef, sessions, settings }: Props) {
       <Flex gap={8} wrap>
         <Button type="primary" disabled={!changed || !schema} loading={replace.isPending} onClick={save}>Save</Button>
         <Button disabled={!changed} onClick={() => { discard(); replace.reset(); test.reset() }}>Discard</Button>
-        <TestButton testing={test.isPending} disabled={!schema} onTest={tryIt} />
+        <TestButton testing={test.isPending} disabled={!schema} onTest={runTest} />
         <RemoveButton componentRef={componentRef} sessions={sessions} />
       </Flex>
       {changed && <NodesHint engineId={engineId} />}

@@ -52,7 +52,7 @@ export function AddComponentModal({ engineId, kind, title, stores, onClose }: Pr
     if (complete) add.mutate({ store: store!, document: complete }, { onSuccess: onClose })
   }
 
-  const tryIt = () => {
+  const runTest = () => {
     const complete = check(schema!, schemaOf)
     if (complete) test.mutate({ store: store!, document: complete })
   }
@@ -67,7 +67,7 @@ export function AddComponentModal({ engineId, kind, title, stores, onClose }: Pr
              <Flex vertical gap={12}>
                <div style={{ textAlign: 'start' }}><TestResult result={test.data} error={test.error} /></div>
                <Flex gap={8} justify="end">
-                 <TestButton testing={test.isPending} disabled={!store || !schema || add.isPending} onTest={tryIt} />
+                 <TestButton testing={test.isPending} disabled={!store || !schema || add.isPending} onTest={runTest} />
                  {buttons}
                </Flex>
              </Flex>
