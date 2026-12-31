@@ -46,10 +46,11 @@ The browser only ever talks to the console: engine URLs and tokens never reach i
 ## Audit trail
 
 Every state-changing action, and every refused one, is an audit entry: when, who, what, the outcome and why it failed,
-and the engine, group and session when it is a session's. It never holds a secret: a change of settings, of a
-component or of a connector names what changed, not the values. The distribution's `staffix-admin-audit-log` plugin logs each entry on the
-`staffix.admin.audit` logger (INFO when it succeeded, WARN when it failed), so the trail is as durable as your
-logging. To keep it elsewhere (a database, a SIEM), [write a sink](plugins.md#writing-an-audit-sink).
+and the engine, group and session when it is a session's. So is every [test of a component](components.md), which changes
+nothing but may have the engine send the component's secrets to the address tried. An entry never holds a secret: a change
+of settings, of a component or of a connector names what changed, not the values. The distribution's
+`staffix-admin-audit-log` plugin logs each entry on the `staffix.admin.audit` logger (INFO when it succeeded, WARN when it
+failed), so the trail is as durable as your logging. To keep it elsewhere (a database, a SIEM), [write a sink](plugins.md#writing-an-audit-sink).
 
 ## TLS
 

@@ -64,8 +64,9 @@ its `logging.*` settings apply in `config/application.yml`: `logging.file.name` 
 
 Worth watching:
 
-- **The audit trail**, on the `staffix.admin.audit` logger: INFO for a change, WARN for a refused one. A Logback
-  configuration can send that logger to a file of its own, kept as long as audit records must be.
+- **The audit trail**, on the `staffix.admin.audit` logger: INFO for a change or a component's test, WARN
+  for one that was refused or failed. A Logback configuration can send that logger to a file of its own, kept as long as audit
+  records must be.
 - **Refused engine announcements**, as warnings saying why.
 - **An audit sink that failed**, as an error: that entry is lost to that sink.
 
