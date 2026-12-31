@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  */
 final class StaffixVersion implements Comparable<StaffixVersion> {
 
-    private static final Pattern NUMBERS = Pattern.compile("(\\d{1,9})\\.(\\d{1,9})\\.(\\d{1,9})(?!\\d).*");
+    private static final Pattern VERSION_FORMAT = Pattern.compile("(\\d{1,9})\\.(\\d{1,9})\\.(\\d{1,9})(?!\\d).*");
 
     private final int[] numbers;
 
@@ -39,7 +39,7 @@ final class StaffixVersion implements Comparable<StaffixVersion> {
      * Empty when there is no version, or not one starting with three numbers.
      */
     static Optional<StaffixVersion> parse(@Nullable String version) {
-        Matcher matcher = NUMBERS.matcher(version == null ? "" : version);
+        Matcher matcher = VERSION_FORMAT.matcher(version == null ? "" : version);
         return matcher.matches()
                 ? Optional.of(new StaffixVersion(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)),
                         Integer.parseInt(matcher.group(3))))
