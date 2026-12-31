@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import { Alert, Button, Tooltip } from 'antd'
+import { isConflict } from '../api/client'
 import type { ComponentTestResult } from '../api/queries'
 
 export function TestButton({ testing, disabled, onTest }: { testing: boolean; disabled: boolean; onTest: () => void }) {
@@ -25,10 +26,12 @@ export function TestButton({ testing, disabled, onTest }: { testing: boolean; di
 }
 
 /**
- * What the last test found, until the settings change. A failure is a warning only: they can still be saved.
+ * What the last test found, until the settings change. A failed test is a warning only: the settings can still be saved.
  */
 export function TestResult({ result, error }: { result?: ComponentTestResult; error: Error | null }) {
-  if (error) return <Alert type="warning" showIcon title="The test failed" description={error.message} />
+  if (error) return isConflict(error)
+    ? <Alert type="warning" showIcon title="The test failed" description={error.message} />
+    : <Alert type="error" showIcon title="The test could not run" description={error.message} />
   if (!result) return null
   return result.tried
     ? <Alert type="success" showIcon title="The test passed" description={result.tried} />
