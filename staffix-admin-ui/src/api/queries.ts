@@ -302,6 +302,34 @@ export function useReplaceComponent(ref: ComponentRef) {
     })), 'Component replaced')
 }
 
+export type ComponentTestResult = Schemas['ComponentTestResult']
+
+/**
+ * Has the engine try a component without adding it.
+ */
+export function useTestNewComponent(engineId: string) {
+  return useMutation({
+    mutationFn: ({ store, document }: { store: string; document: JsonObject }) =>
+      call(api.POST('/api/engines/{engineId}/components-stores/{componentsStore}/components/test', {
+        params: { path: { engineId, componentsStore: store } },
+        body: document,
+      })),
+  })
+}
+
+/**
+ * Has the engine try a component's new settings without replacing it.
+ */
+export function useTestReplacement(ref: ComponentRef) {
+  return useMutation({
+    mutationFn: (document: JsonObject) =>
+      call(api.POST(`${COMPONENT}/test`, {
+        params: { path: componentPath(ref), query: { type: ref.type } },
+        body: document,
+      })),
+  })
+}
+
 export function useRemoveComponent(ref: ComponentRef) {
   return useComponentMutation(ref.engineId, () =>
     call(api.DELETE(COMPONENT, { params: { path: componentPath(ref), query: { type: ref.type } } })), 'Component removed')

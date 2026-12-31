@@ -85,8 +85,8 @@ class HttpEngineGateway implements EngineGateway {
      */
     static final Duration STATUS_FRESH = Duration.ofSeconds(1);
     /**
-     * A component may wait for a database to start, or for what it still has to write to stop, and a session's change waits
-     * for the component's: given up on before, a change still going ahead would be reported as failed.
+     * A component may wait for a database to start, or for what it still has to write to stop, and a session's change or a
+     * component's test waits for it: given up on before, a change still going ahead would be reported as failed.
      */
     static final Duration CHANGE_TIMEOUT = Duration.ofMinutes(1);
     static final String API_VERSION = "v1";
@@ -250,6 +250,19 @@ class HttpEngineGateway implements EngineGateway {
     @Override
     public void addComponent(String engineId, String componentsStore, JsonNode document) {
         operate(changeClient, engineId, HttpMethod.POST, List.of("components-stores", componentsStore, "components"), null, document);
+    }
+
+    @Override
+    public ComponentTestResult testNewComponent(String engineId, String componentsStore, JsonNode document) {
+        return call(changeClient, engineId, HttpMethod.POST, List.of("components-stores", componentsStore, "components", "test"), null, document,
+                ComponentTestResult.class);
+    }
+
+    @Override
+    public ComponentTestResult testReplacement(ComponentRef component, JsonNode document) {
+        return call(changeClient, component.getEngineId(), HttpMethod.POST,
+                List.of("components", component.getKind(), component.getInstanceId(), "test"), typeQuery(component).orElse(null), document,
+                ComponentTestResult.class);
     }
 
     private static List<String> componentPath(ComponentRef component) {

@@ -148,7 +148,7 @@ final class SimulatedComponents {
         return components.stream().noneMatch(component -> component.getSettings().kind().equals(added.getSettings().kind()));
     }
 
-    private void requireValid(ComponentDefinition<?> definition) {
+    void requireValid(ComponentDefinition<?> definition) {
         ComponentSettings<?> settings = definition.getSettings();
         List<String> refused = Stream.concat(SettingsChecker.violations(settings, definition.getPlaceholders()).stream(),
                 SettingsChecker.unusableObjects(settings, definition.getPlaceholders(), objects).stream()).toList();

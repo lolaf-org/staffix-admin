@@ -50,6 +50,7 @@ import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
 import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -463,6 +464,12 @@ final class SimulatedEngine implements AdminApi {
     public synchronized void removeComponent(ComponentDefinition<?> component) {
         components.remove(component, storedSettings(), getManagedFixSessionsSettings());
         monitoring.use(plugins());
+    }
+
+    @Override
+    public Optional<String> testComponent(ComponentDefinition<?> component, Duration timeout) {
+        components.requireValid(component);
+        return Optional.empty();
     }
 
     private List<FixSessionSettings> storedSettings() {

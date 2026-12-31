@@ -133,6 +133,22 @@ public interface EngineGateway {
      */
     void addComponent(String engineId, String componentsStore, JsonNode document);
 
+    /**
+     * Has the engine try a component without adding it.
+     *
+     * @param componentsStore whose placeholders the document can hold
+     * @throws GatewayException if it does not work, saying why
+     */
+    ComponentTestResult testNewComponent(String engineId, String componentsStore, JsonNode document);
+
+    /**
+     * Has the engine try the replacement of a component without replacing it.
+     *
+     * @param document a masked secret, or a placeholder sent back as it was, is tried with the component's value
+     * @throws GatewayException if it does not work, saying why
+     */
+    ComponentTestResult testReplacement(ComponentRef component, JsonNode document);
+
     void logon(SessionRef session);
 
     void logout(SessionRef session);

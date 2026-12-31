@@ -15,12 +15,13 @@
  */
 import { Alert, Flex, Form, Modal, Select, Skeleton } from 'antd'
 import { useState } from 'react'
-import { useAddComponent, useComponentSchemas, useComponentTypes } from '../api/queries'
+import { useAddComponent, useComponentSchemas, useComponentTypes, useTestNewComponent } from '../api/queries'
 import { ChangeProblems } from '../settings/ChangeProblems'
 import { SchemaForm } from '../settings/SchemaForm'
 import { preferredStore, StoreSelect, type Store } from '../settings/StoreSelect'
 import { useSettingsDraft } from '../settings/useSettingsDraft'
 import { ComponentGuides } from './ComponentGuides'
+import { TestButton, TestResult } from './ComponentTest'
 import { NodesHint } from './NodesHint'
 import { typeName, type ChangeableKind } from './kinds'
 import { SchemaError } from './SchemaError'
@@ -39,6 +40,7 @@ interface Props {
 export function AddComponentModal({ engineId, kind, title, stores, onClose }: Props) {
   const types = useComponentTypes(engineId)
   const add = useAddComponent(engineId)
+  const test = useTestNewComponent(engineId)
   const [store, setStore] = useState(preferredStore(stores))
   const { current: document, invalid, setDraft, discard, check } = useSettingsDraft({})
   const { schemaOf, error: schemaError } = useComponentSchemas(engineId, document)
@@ -50,12 +52,27 @@ export function AddComponentModal({ engineId, kind, title, stores, onClose }: Pr
     if (complete) add.mutate({ store: store!, document: complete }, { onSuccess: onClose })
   }
 
+  const tryIt = () => {
+    const complete = check(schema!, schemaOf)
+    if (complete) test.mutate({ store: store!, document: complete })
+  }
+
   // closed meanwhile, the dialog could not show why the engine refused
   const closeUnlessAdding = () => { if (!add.isPending) onClose() }
 
   return (
     <Modal title={`${title}: add to ${engineId}`} open onCancel={closeUnlessAdding} onOk={save} okText="Add" width={900}
-           okButtonProps={{ loading: add.isPending, disabled: !store || !schema }} cancelButtonProps={{ disabled: add.isPending }}>
+           okButtonProps={{ loading: add.isPending, disabled: !store || !schema }} cancelButtonProps={{ disabled: add.isPending }}
+           footer={(_, { OkBtn, CancelBtn }) => (
+             <Flex vertical gap={12}>
+               <div style={{ textAlign: 'start' }}><TestResult result={test.data} error={test.error} /></div>
+               <Flex gap={8} justify="end">
+                 <TestButton testing={test.isPending} disabled={!store || !schema || add.isPending} onTest={tryIt} />
+                 <CancelBtn />
+                 <OkBtn />
+               </Flex>
+             </Flex>
+           )}>
       {!types.data ? (types.error ? <Alert type="error" title={types.error.message} /> : <Skeleton active />) : (
         <Flex vertical gap={12} inert={add.isPending}>
           <Form layout="vertical" component="div">
@@ -68,11 +85,12 @@ export function AddComponentModal({ engineId, kind, title, stores, onClose }: Pr
                   discard()
                   setDraft({ type: next })
                   add.reset()
+                  test.reset()
                 }}
                 options={types.data.filter((each) => each.kind === kind).map((each) => ({ value: each.type, label: typeName(each.type), disabled: !each.described }))}
               />
             </Form.Item>
-            <StoreSelect label="Components store" stores={stores} value={store} onChange={setStore} />
+            <StoreSelect label="Components store" stores={stores} value={store} onChange={(next) => { setStore(next); test.reset() }} />
           </Form>
           <NodesHint engineId={engineId} />
           <ChangeProblems invalid={invalid} error={add.error} />
@@ -81,7 +99,7 @@ export function AddComponentModal({ engineId, kind, title, stores, onClose }: Pr
           {schema && (
             <>
               <ComponentGuides engineId={engineId} settings={document} />
-              <SchemaForm key={type} schema={schema} value={document} onChange={setDraft} schemaOf={schemaOf} />
+              <SchemaForm key={type} schema={schema} value={document} onChange={(next) => { setDraft(next); test.reset() }} schemaOf={schemaOf} />
             </>
           )}
         </Flex>

@@ -35,9 +35,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
- * Every change is audited, by the names of the settings it changes and never their values.
+ * Every change and test is audited, by the names of the settings it changes and never their values.
  */
 @RestController
 @RequestMapping("/api/engines/{engineId}")
@@ -111,6 +112,19 @@ public class EngineComponentsController {
                 () -> gateway.replaceComponent(component, document, restart, acceptMessagesLoss));
     }
 
+    /**
+     * Tries a replacement without replacing the component. A value sent back masked is tried as the component's.
+     */
+    @PreAuthorize(WRITER)
+    @PostMapping(COMPONENT + "/test")
+    public ComponentTestResult testReplacement(@PathVariable String engineId, @PathVariable String kind, @PathVariable String instanceId,
+                                               @RequestParam(required = false) @Nullable String type, @RequestBody JsonNode document) {
+        ComponentRef component = ComponentRef.of(engineId, kind, instanceId, type);
+        String operation = "test " + component;
+        JsonNode current = auditLog.recordFailure(engineId, operation, () -> gateway.getComponent(component));
+        return auditTest(engineId, operation + ": " + SettingsChanges.describe(current, document), () -> gateway.testReplacement(component, document));
+    }
+
     @PreAuthorize(WRITER)
     @DeleteMapping(COMPONENT)
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -124,9 +138,29 @@ public class EngineComponentsController {
     @PostMapping("/components-stores/{componentsStore}/components")
     @ResponseStatus(HttpStatus.CREATED)
     public void addComponent(@PathVariable String engineId, @PathVariable String componentsStore, @RequestBody JsonNode document) {
-        String component = document.path("type").asString("?") + " '" + instanceIdOf(document) + "'";
-        auditLog.record(engineId, "add " + component + " to components store " + componentsStore,
+        auditLog.record(engineId, "add " + describe(document) + " to components store " + componentsStore,
                 () -> gateway.addComponent(engineId, componentsStore, document));
+    }
+
+    /**
+     * Tries a component without adding it.
+     */
+    @PreAuthorize(WRITER)
+    @PostMapping("/components-stores/{componentsStore}/components/test")
+    public ComponentTestResult testNewComponent(@PathVariable String engineId, @PathVariable String componentsStore, @RequestBody JsonNode document) {
+        return auditTest(engineId, "test " + describe(document) + " for components store " + componentsStore,
+                () -> gateway.testNewComponent(engineId, componentsStore, document));
+    }
+
+    /**
+     * Audited although nothing changes, as the engine may send the component's secrets to the address being tried.
+     */
+    private ComponentTestResult auditTest(String engineId, String operation, Supplier<ComponentTestResult> test) {
+        return auditLog.record(engineId, operation, test, result -> operation);
+    }
+
+    private static String describe(JsonNode document) {
+        return document.path("type").asString("?") + " '" + instanceIdOf(document) + "'";
     }
 
     /**

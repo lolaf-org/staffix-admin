@@ -20,6 +20,7 @@ import org.lolaf.staffix.admin.server.alerts.ActiveAlert;
 import org.lolaf.staffix.admin.server.alerts.SessionProbe;
 import org.lolaf.staffix.admin.server.dictionaries.DictionaryRef;
 import org.lolaf.staffix.admin.server.engines.ComponentRef;
+import org.lolaf.staffix.admin.server.engines.ComponentTestResult;
 import org.lolaf.staffix.admin.server.engines.ComponentType;
 import org.lolaf.staffix.admin.server.engines.EngineGateway;
 import org.lolaf.staffix.admin.server.engines.GatewayException;
@@ -199,6 +200,18 @@ class SimulatedEngineGateway implements EngineGateway {
     public void addComponent(String engineId, String componentsStore, JsonNode document) {
         engine(engineId);
         throw GatewayException.rejected("The simulator does not add components");
+    }
+
+    @Override
+    public ComponentTestResult testNewComponent(String engineId, String componentsStore, JsonNode document) {
+        engine(engineId);
+        return ComponentTestResult.builder().build();
+    }
+
+    @Override
+    public ComponentTestResult testReplacement(ComponentRef component, JsonNode document) {
+        getComponent(component);
+        return ComponentTestResult.builder().build();
     }
 
     @Override

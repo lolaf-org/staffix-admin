@@ -34,6 +34,11 @@ running engine. The other kinds are set when it is built.
   instance id. When sessions use it, the console asks whether to restart them now (each is logged out and disconnected,
   then reconnects) or to let each move to it when it next connects. For a component of another type, add one and have
   the sessions name it.
+- **Test**, beside **Add** and **Save**, has the engine try the settings in the form and changes nothing: it connects to the
+  database and looks for the store's tables, sends an empty export to the OTLP collector or an empty list of alerts to the
+  Alertmanager, or looks whether the directory can be written to. The engine makes the attempt from its own machine, with the
+  secrets it has stored, and gives up after a few seconds. A test is never required, and settings whose test failed can
+  still be saved. A component with nothing to connect to only has its settings checked.
 - Having a message store keep its messages in another place, such as another directory, loses the stored messages and sequence numbers
   of its sessions. The engine refuses it until that loss is accepted, where it asks about the restart.
 - **Remove** is for a component no session names. An engine keeps at least one message store.
@@ -48,7 +53,7 @@ running engine. The other kinds are set when it is built.
   logger, it must be typed again at each change.
 - A component of your own can be added and edited once it
   [describes itself](https://staffix.lolaf.org/writing-components/#describing-it-for-tools) with staffix's Maven plugin.
-- Every change is audited by the names of the settings it changed, never their values.
+- Every change and every test is audited by the names of the settings it changed, never their values.
 
 Every role can open the page. The console reads the components from the engine's HTTP admin API (staffix's
 `GET components`), so an engine that does not answer shows an error instead.

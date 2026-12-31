@@ -16,13 +16,14 @@
 import { Alert, Button, Checkbox, Flex, Skeleton } from 'antd'
 import { useState } from 'react'
 import { isConflict } from '../api/client'
-import { useComponentDocument, useComponentSchemas, useReplaceComponent, type ComponentRef } from '../api/queries'
+import { useComponentDocument, useComponentSchemas, useReplaceComponent, useTestReplacement, type ComponentRef } from '../api/queries'
 import { ChangeProblems } from '../settings/ChangeProblems'
 import type { JsonObject } from '../settings/json'
 import { PlaceholdersWarning } from '../settings/PlaceholdersWarning'
 import { RestartModal, savingOf } from '../settings/RestartModal'
 import { SchemaForm } from '../settings/SchemaForm'
 import { useSettingsDraft } from '../settings/useSettingsDraft'
+import { TestButton, TestResult } from './ComponentTest'
 import { NodesHint } from './NodesHint'
 import { instanceIdPath } from './kinds'
 import { RemoveButton } from './RemoveButton'
@@ -48,6 +49,7 @@ export function ComponentEditor({ componentRef, sessions, settings }: Props) {
   const { engineId, kind } = componentRef
   const document = useComponentDocument(componentRef)
   const replace = useReplaceComponent(componentRef)
+  const test = useTestReplacement(componentRef)
   const { current, changed, invalid, setDraft, saved, discard, check } = useSettingsDraft((document.data ?? {}) as JsonObject)
   const [toSave, setToSave] = useState<JsonObject>()
   const [acceptMessagesLoss, setAcceptMessagesLoss] = useState(false)
@@ -74,21 +76,27 @@ export function ComponentEditor({ componentRef, sessions, settings }: Props) {
     if (sessions > 0) setToSave(complete)
     else write(complete, false)
   }
+  const tryIt = () => {
+    const complete = check(schema!, schemaOf)
+    if (complete) test.mutate(complete)
+  }
 
   return (
     <Flex vertical gap={12}>
       {document.isError && <Alert type="error" title={document.error.message} />}
       <Flex gap={8} wrap>
         <Button type="primary" disabled={!changed || !schema} loading={replace.isPending} onClick={save}>Save</Button>
-        <Button disabled={!changed} onClick={() => { discard(); replace.reset() }}>Discard</Button>
+        <Button disabled={!changed} onClick={() => { discard(); replace.reset(); test.reset() }}>Discard</Button>
+        <TestButton testing={test.isPending} disabled={!schema} onTest={tryIt} />
         <RemoveButton componentRef={componentRef} sessions={sessions} />
       </Flex>
       {changed && <NodesHint engineId={engineId} />}
       <PlaceholdersWarning stored={document.data as JsonObject} current={current} />
       <ChangeProblems invalid={invalid} error={replace.error} />
+      <TestResult result={test.data} error={test.error} />
       {schemaError && <SchemaError error={schemaError} />}
       {schema ? (
-        <SchemaForm schema={schema} value={current} onChange={setDraft} schemaOf={schemaOf} readOnly={[instanceIdPath(current, schemaOf).join('.')]} />
+        <SchemaForm schema={schema} value={current} onChange={(next) => { setDraft(next); test.reset() }} schemaOf={schemaOf} readOnly={[instanceIdPath(current, schemaOf).join('.')]} />
       ) : !schemaError && <Skeleton active />}
       <RestartModal
         title={sessions === 1 ? 'A session uses it' : `${sessions} sessions use it`}
