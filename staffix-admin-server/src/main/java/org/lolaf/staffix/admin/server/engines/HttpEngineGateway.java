@@ -260,13 +260,12 @@ class HttpEngineGateway implements EngineGateway {
 
     @Override
     public ComponentTestResult testReplacement(ComponentRef component, JsonNode document) {
-        return call(changeClient, component.getEngineId(), HttpMethod.POST,
-                List.of("components", component.getKind(), component.getInstanceId(), "test"), typeQuery(component).orElse(null), document,
-                ComponentTestResult.class);
+        return call(changeClient, component.getEngineId(), HttpMethod.POST, componentPath(component, "test"), typeQuery(component).orElse(null),
+                document, ComponentTestResult.class);
     }
 
-    private static List<String> componentPath(ComponentRef component) {
-        return List.of("components", component.getKind(), component.getInstanceId());
+    private static List<String> componentPath(ComponentRef component, String... operation) {
+        return Stream.concat(Stream.of("components", component.getKind(), component.getInstanceId()), Stream.of(operation)).toList();
     }
 
     private static Optional<String> typeQuery(ComponentRef component) {

@@ -36,9 +36,10 @@ running engine. The other kinds are set when it is built.
   the sessions name it.
 - **Test**, beside **Add** and **Save**, has the engine try the settings in the form and changes nothing: it connects to the
   database and looks for the store's tables, sends an empty export to the OTLP collector or an empty list of alerts to the
-  Alertmanager, or looks whether the directory can be written to. The engine makes the attempt from its own machine, with the
+  Alertmanager. The engine makes the attempt from its own machine, with the
   secrets it has stored, and gives up after a few seconds. A test is never required, and settings whose test failed can
-  still be saved. A component with nothing to connect to only has its settings checked.
+  still be saved. A component with nothing to connect to only has its settings checked, such as whether a
+  directory can be written to.
 - Having a message store keep its messages in another place, such as another directory, loses the stored messages and sequence numbers
   of its sessions. The engine refuses it until that loss is accepted, where it asks about the restart.
 - **Remove** is for a component no session names. An engine keeps at least one message store.

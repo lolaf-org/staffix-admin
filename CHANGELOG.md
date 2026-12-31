@@ -27,7 +27,7 @@ could mean.
   them now or let each take the change when it next connects. Every change is audited, by the names of the settings changed
   and never their values.
 - **A Test button tries a component before it is saved.** The engine connects to the database, the OTLP collector or the
-  Alertmanager, or looks whether the directory can be written to, and the form shows what works or what failed. Nothing
+  Alertmanager, and the form shows what works or what failed. Nothing
   changes, and settings whose test failed can still be saved. Tests are audited, as changes are.
 - **The components a session uses are changed from its settings too**: each one's own settings show in the session's form,
   and are edited in place.

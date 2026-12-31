@@ -63,13 +63,12 @@ export function AddComponentModal({ engineId, kind, title, stores, onClose }: Pr
   return (
     <Modal title={`${title}: add to ${engineId}`} open onCancel={closeUnlessAdding} onOk={save} okText="Add" width={900}
            okButtonProps={{ loading: add.isPending, disabled: !store || !schema }} cancelButtonProps={{ disabled: add.isPending }}
-           footer={(_, { OkBtn, CancelBtn }) => (
+           footer={(buttons) => (
              <Flex vertical gap={12}>
                <div style={{ textAlign: 'start' }}><TestResult result={test.data} error={test.error} /></div>
                <Flex gap={8} justify="end">
                  <TestButton testing={test.isPending} disabled={!store || !schema || add.isPending} onTest={tryIt} />
-                 <CancelBtn />
-                 <OkBtn />
+                 {buttons}
                </Flex>
              </Flex>
            )}>
