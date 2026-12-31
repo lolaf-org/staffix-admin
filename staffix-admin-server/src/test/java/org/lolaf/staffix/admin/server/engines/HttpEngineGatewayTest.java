@@ -243,6 +243,8 @@ class HttpEngineGatewayTest {
                     .getBytes(StandardCharsets.UTF_8);
             case "schemas/components/MemoryMessageStoreSettings" -> "{\"type\":\"object\"}".getBytes(StandardCharsets.UTF_8);
             case "components/messages-store/my%20store" -> "{\"type\":\"MemoryMessageStoreSettings\"}".getBytes(StandardCharsets.UTF_8);
+            case "components-stores/files/components/test" -> "{\"tried\":\"The directory can be written to\"}".getBytes(StandardCharsets.UTF_8);
+            case "components/session-plugin/metrics/test" -> "{}".getBytes(StandardCharsets.UTF_8);
             case "schemas/session-settings" -> "{\"type\":\"object\"}".getBytes(StandardCharsets.UTF_8);
             case "sessions/alpha/trading/application-settings" ->
                     "[{\"id\":\"logon.password\",\"secret\":true}]".getBytes(StandardCharsets.UTF_8);
@@ -917,6 +919,18 @@ class HttpEngineGatewayTest {
                 "PUT components/session-plugin/metrics?restart=true&acceptMessagesLoss=false&type=Async%26Settings",
                 "DELETE components/session-plugin/metrics?type=Async%26Settings");
         assertThat(bodies.get("POST components-stores/files/components")).isEqualTo(document.toString());
+    }
+
+    @Test
+    void componentsAreTriedThroughTheirRoutes() {
+        JsonNode document = JsonMapper.shared().readTree("{\"type\":\"MemoryMessageStoreSettings\"}");
+
+        assertThat(gateway.testNewComponent("alpha-engine", "files", document).getTried()).isEqualTo("The directory can be written to");
+        assertThat(gateway.testReplacement(ComponentRef.of("alpha-engine", "session-plugin", "metrics", "Async&Settings"), document).getTried()).isNull();
+
+        assertThat(requests).contains("POST components/session-plugin/metrics/test?type=Async%26Settings");
+        assertThat(bodies.get("POST components-stores/files/components/test")).isEqualTo(document.toString());
+        assertThat(bodies.get("POST components/session-plugin/metrics/test?type=Async%26Settings")).isEqualTo(document.toString());
     }
 
     @Test

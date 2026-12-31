@@ -113,7 +113,11 @@ class EngineComponentsControllerTest {
         mockMvc.perform(delete(STORE).with(csrf())).andExpect(status().isForbidden());
         mockMvc.perform(post(ENGINE + "/components-stores/files/components").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(CHANGED.toString())).andExpect(status().isForbidden());
+        test(STORE).andExpect(status().isForbidden());
+        test(ENGINE + "/components-stores/files/components").andExpect(status().isForbidden());
 
+        verify(gateway, never()).testReplacement(any(), any());
+        verify(gateway, never()).testNewComponent(any(), any(), any());
         verify(gateway, never()).replaceComponent(any(), any(), anyBoolean(), anyBoolean());
         verify(gateway, never()).removeComponent(any());
         verify(gateway, never()).addComponent(any(), any(), any());
@@ -147,6 +151,37 @@ class EngineComponentsControllerTest {
     private void verifyAudited(String operation, AuditOutcome outcome) {
         verify(auditSink).record(argThat(entry -> entry.getOperation().equals(operation)
                 && "london-prod".equals(entry.getEngineId()) && outcome.equals(entry.getOutcome())));
+    }
+
+    private ResultActions test(String tested) throws Exception {
+        return mockMvc.perform(post(tested + "/test").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(CHANGED.toString()));
+    }
+
+    @Test
+    @WithMockUser(roles = "WRITER")
+    void aTestTellsWhatWorksAndIsAuditedByTheNamesOfTheSettings() throws Exception {
+        doReturn(STORED).when(gateway).getComponent(STORE_REF);
+        doReturn(ComponentTestResult.builder().tried("The database answers").build()).when(gateway).testReplacement(STORE_REF, CHANGED);
+        doReturn(ComponentTestResult.builder().build()).when(gateway).testNewComponent("london-prod", "files", CHANGED);
+
+        test(STORE).andExpect(status().isOk()).andExpect(jsonPath("$.tried").value("The database answers"));
+        test(ENGINE + "/components-stores/files/components").andExpect(status().isOk()).andExpect(jsonPath("$.tried").isEmpty());
+
+        verify(gateway, never()).replaceComponent(any(), any(), anyBoolean(), anyBoolean());
+        verify(gateway, never()).addComponent(any(), any(), any());
+        verifyAudited("test messages-store 'orders': changed tablePrefix", AuditOutcome.OK);
+        verifyAudited("test JdbcMessageStoreSettings 'orders' for components store files", AuditOutcome.OK);
+    }
+
+    @Test
+    @WithMockUser(roles = "WRITER")
+    void aFailedTestTellsWhyAndIsAudited() throws Exception {
+        doReturn(STORED).when(gateway).getComponent(STORE_REF);
+        doThrow(GatewayException.rejected("no such table")).when(gateway).testReplacement(any(), any());
+
+        test(STORE).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value("no such table"));
+
+        verifyAudited("test messages-store 'orders': changed tablePrefix", AuditOutcome.FAILED);
     }
 
     @Test

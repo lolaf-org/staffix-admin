@@ -19,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 import org.lolaf.staffix.admin.http.HttpAdminApiSettings;
 import org.lolaf.staffix.api.ComponentProbeScope;
 import org.lolaf.staffix.api.FixInitiatorTarget;
-import org.lolaf.staffix.api.InstanceProvider;
 import org.lolaf.staffix.api.ObjectRef;
 import org.lolaf.staffix.api.admin.AdminApi;
 import org.lolaf.staffix.api.admin.FixAcceptorSessions;
@@ -32,10 +31,11 @@ import org.lolaf.staffix.api.alerting.ProbeScope;
 import org.lolaf.staffix.api.alerting.ProbeState;
 import org.lolaf.staffix.api.alerting.ProbesListener;
 import org.lolaf.staffix.api.alerting.ScopedProbeState;
-import org.lolaf.staffix.api.components.ComponentDefinition;
-import org.lolaf.staffix.api.components.EngineComponent;
-import org.lolaf.staffix.api.ha.HaAdmin;
 import org.lolaf.staffix.api.application.FixApplicationSessionSettingDescriptor;
+import org.lolaf.staffix.api.components.ComponentDefinition;
+import org.lolaf.staffix.api.components.ComponentSettings;
+import org.lolaf.staffix.api.components.StoredComponentDefinition;
+import org.lolaf.staffix.api.ha.HaAdmin;
 import org.lolaf.staffix.api.logging.FixMessagesLoggerSettings;
 import org.lolaf.staffix.api.monitoring.FixMeterDescriptor;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringContext;
@@ -50,6 +50,7 @@ import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
 import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -91,7 +92,7 @@ final class SimulatedEngine implements AdminApi {
                     List<FixSessionsPluginSettings<?>> plugins) {
         this.engineId = engineId;
         this.connections = new ArrayList<>(connections);
-        List<InstanceProvider<?>> declared = new ArrayList<>(loggers);
+        List<ComponentSettings<?>> declared = new ArrayList<>(loggers);
         declared.addAll(plugins);
         declared.add(FileMessageStoreSettings.builder().storageDirectoryPath("data/" + engineId + "/store").build());
         this.components = new SimulatedComponents(declared, SimulationScenario.OBJECTS);
@@ -391,8 +392,8 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public synchronized List<InstanceProvider<?>> getComponentsSettings() {
-        List<InstanceProvider<?>> settings = getChangeableComponents().stream().map(EngineComponent::getSettings)
+    public synchronized List<ComponentSettings<?>> getComponentsSettings() {
+        List<ComponentSettings<?>> settings = getChangeableComponents().stream().map(StoredComponentDefinition::getSettings)
                 .collect(Collectors.toCollection(ArrayList::new));
         if (adminApi != null) {
             settings.add(adminApi);
@@ -404,12 +405,12 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public List<EngineComponent> getChangeableComponents() {
+    public List<StoredComponentDefinition<?>> getChangeableComponents() {
         return components.all();
     }
 
     @Override
-    public synchronized List<FixSessionId> getSessionsUsing(ComponentDefinition component) {
+    public synchronized List<FixSessionId> getSessionsUsing(ComponentDefinition<?> component) {
         return connections.stream()
                 .map(connection -> connection.main().storedSettings())
                 .filter(settings -> SimulatedComponents.chooses(settings, component.getSettings()))
@@ -419,7 +420,7 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public boolean isUsedByHighAvailability(ComponentDefinition component) {
+    public boolean isUsedByHighAvailability(ComponentDefinition<?> component) {
         return false;
     }
 
@@ -447,29 +448,35 @@ final class SimulatedEngine implements AdminApi {
     }
 
     @Override
-    public synchronized void addComponent(String componentsStoreInstanceId, ComponentDefinition component) {
+    public synchronized void addComponent(String componentsStoreInstanceId, ComponentDefinition<?> component) {
         requireKnownComponentsStore(componentsStoreInstanceId);
         components.add(component, storedSettings());
         applyChangeOf(component, false);
     }
 
     @Override
-    public synchronized void replaceComponent(ComponentDefinition component, boolean restartLiveSessions, boolean acceptMessagesLoss) {
+    public synchronized void replaceComponent(ComponentDefinition<?> component, boolean restartLiveSessions, boolean acceptMessagesLoss) {
         components.replace(component, acceptMessagesLoss, standby, storedSettings());
         applyChangeOf(component, restartLiveSessions);
     }
 
     @Override
-    public synchronized void removeComponent(ComponentDefinition component) {
+    public synchronized void removeComponent(ComponentDefinition<?> component) {
         components.remove(component, storedSettings(), getManagedFixSessionsSettings());
         monitoring.use(plugins());
+    }
+
+    @Override
+    public Optional<String> testComponent(ComponentDefinition<?> component, Duration timeout) {
+        components.requireValid(component);
+        return Optional.empty();
     }
 
     private List<FixSessionSettings> storedSettings() {
         return connections.stream().map(connection -> connection.main().storedSettings()).toList();
     }
 
-    private void applyChangeOf(ComponentDefinition component, boolean restart) {
+    private void applyChangeOf(ComponentDefinition<?> component, boolean restart) {
         monitoring.use(plugins());
         connections.stream()
                 .filter(connection -> SimulatedComponents.chooses(connection.main().storedSettings(), component.getSettings()))
@@ -573,11 +580,11 @@ final class SimulatedEngine implements AdminApi {
     public FixSessionComponents getFixSessionComponents() {
         FixSessionComponents.FixSessionComponentsBuilder names = FixSessionComponents.builder()
                 .applicationFactory(FixSessionComponents.ApplicationFactory.builder()
-                        .instanceId(InstanceProvider.DEFAULT_INSTANCE_ID)
-                        .applicationId(InstanceProvider.DEFAULT_INSTANCE_ID)
+                        .instanceId(ComponentSettings.DEFAULT_INSTANCE_ID)
+                        .applicationId(ComponentSettings.DEFAULT_INSTANCE_ID)
                         .applicationId("drop-copy")
                         .build())
-                .messagesPipeline(InstanceProvider.DEFAULT_INSTANCE_ID);
+                .messagesPipeline(ComponentSettings.DEFAULT_INSTANCE_ID);
         components.settingsOf(FixMessagesStoreSettings.class).forEach(store -> names.messagesStore(store.getInstanceId()));
         components.settingsOf(FixMessagesLoggerSettings.class).forEach(logger -> names.messagesLogger(logger.getInstanceId()));
         components.settingsOf(FixAlertsPublisherSettings.class).forEach(publisher -> names.alertsPublisher(publisher.getInstanceId()));

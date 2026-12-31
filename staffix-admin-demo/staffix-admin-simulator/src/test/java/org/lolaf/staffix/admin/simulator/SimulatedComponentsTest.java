@@ -155,6 +155,21 @@ class SimulatedComponentsTest {
     }
 
     @Test
+    void aTestChecksTheSettingsAndChangesNothing() throws Exception {
+        String components = call("GET", "components", "").body();
+        String memory = "{\"schemaVersion\":1,\"type\":\"MemoryMessageStoreSettings\",\"instanceId\":\"memory\"}";
+        String moved = ((ObjectNode) read(STORE)).put("storageDirectoryPath", "elsewhere").toString();
+
+        HttpResponse<String> tested = call("POST", "components-stores/simulated/components/test", memory);
+        assertThat(tested.statusCode()).as(tested.body()).isEqualTo(200);
+        assertThat(JSON.readTree(tested.body()).has("tried")).isFalse();
+        change(200, "POST", STORE + "/test", moved);
+        change(400, "POST", STORE + "/test", ((ObjectNode) read(STORE)).put("messageFilter", "unknown").toString());
+
+        assertThat(call("GET", "components", "").body()).isEqualTo(components);
+    }
+
+    @Test
     void settingsStaffixRefusesAreRefused() throws Exception {
         ObjectNode logger = (ObjectNode) read("components/messages-logger/clients-otlp");
 

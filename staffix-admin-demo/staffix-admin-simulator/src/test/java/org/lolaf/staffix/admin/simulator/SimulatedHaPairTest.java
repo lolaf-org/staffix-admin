@@ -68,8 +68,8 @@ class SimulatedHaPairTest {
 
     @Test
     void theStandbyRefusesAStoreElsewhereEvenWithTheLossOfMessagesAccepted() {
-        ComponentDefinition elsewhere = ComponentDefinition.of(FileMessageStoreSettings.builder().storageDirectoryPath("elsewhere").build());
-        ComponentDefinition samePlace = ComponentDefinition.of(FileMessageStoreSettings.builder().storageDirectoryPath("data/geneva-b/store").build());
+        ComponentDefinition<?> elsewhere = ComponentDefinition.of(FileMessageStoreSettings.builder().storageDirectoryPath("elsewhere").build());
+        ComponentDefinition<?> samePlace = ComponentDefinition.of(FileMessageStoreSettings.builder().storageDirectoryPath("data/geneva-b/store").build());
 
         assertThatThrownBy(() -> second.replaceComponent(elsewhere, false, true))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("while this node follows").hasMessageContaining("acme.trading");

@@ -22,8 +22,8 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 
 /**
- * A change an operator made, or tried to make, through the console. Never holds a secret: connector changes name
- * what changed, not the values.
+ * A change an operator made, or tried to make, through the console, or their test of a component. Never holds a secret:
+ * it names what changed, not the values.
  */
 @Value
 @Builder

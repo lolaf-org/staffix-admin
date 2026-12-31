@@ -88,6 +88,7 @@ function numberProblem(node: JsonSchema, value: number): string | undefined {
   if (node.minimum !== undefined && value < node.minimum) return `at least ${node.minimum}`
   if (node.exclusiveMinimum !== undefined && value <= node.exclusiveMinimum) return `more than ${node.exclusiveMinimum}`
   if (node.maximum !== undefined && value > node.maximum) return `at most ${node.maximum}`
+  if (node.multipleOf !== undefined && value % node.multipleOf !== 0) return `a multiple of ${node.multipleOf}`
   if (node['x-staffix-powerOfTwo'] && (value & (value - 1)) !== 0) return 'a power of two, such as 512 or 1024'
   return undefined
 }
