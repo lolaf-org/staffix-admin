@@ -37,6 +37,7 @@ export interface JsonSchema {
   minimum?: number
   maximum?: number
   exclusiveMinimum?: number
+  multipleOf?: number
   minItems?: number
   writeOnly?: boolean
   anyOf?: JsonSchema[]
