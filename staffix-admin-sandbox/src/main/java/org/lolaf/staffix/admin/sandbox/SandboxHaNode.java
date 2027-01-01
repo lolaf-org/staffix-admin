@@ -24,7 +24,6 @@ import org.lolaf.replicos.ReplicationEncryptionSettings;
 import org.lolaf.staffix.admin.sandbox.SandboxEngine.Session;
 import org.lolaf.staffix.admin.sandbox.Traffic.Publisher;
 import org.lolaf.staffix.admin.sandbox.Traffic.Quoter;
-import org.lolaf.staffix.api.components.ComponentSettings;
 import org.lolaf.staffix.api.session.FixSessionSettings.HaSessionSettings.ReplicationMode;
 import org.lolaf.staffix.ha.ReplicationHaSettings;
 import org.lolaf.staffix.ha.primos.PrimosLeaderElectionSettings;
@@ -83,7 +82,9 @@ public class SandboxHaNode {
         Path queueDirectory = Files.createDirectories(directory.resolve("queues"));
         SandboxEngine engine = new SandboxEngine(engineId, settings)
                 .messagesIn(database.dataSource())
+                .componentsIn(directory.resolve("components"))
                 .messagesPipeline(AsyncMessagesPipelineSettings.builder()
+                        .instanceId("async-pipeline")
                         .queue(AsyncQueueSettings.builder().directory(queueDirectory.toString()).build())
                         .storeReader(StoreReaderSettings.builder().eventsBatching(EVENTS_BATCHING).build())
                         .build())
@@ -120,7 +121,7 @@ public class SandboxHaNode {
                 .nodeId(String.valueOf(nodeId))
                 .syncFollowers(SYNC_FOLLOWERS)
                 .monitoringInstanceId(SandboxEngine.METRICS)
-                .alertsPublisherInstanceId(ComponentSettings.DEFAULT_INSTANCE_ID)
+                .alertsPublisherInstanceId(SandboxApplication.ALERTMANAGER)
                 .leaderElection(PrimosLeaderElectionSettings.builder()
                         .cluster(cluster.witness(Peer.witness(Peer.MAX_ID, HOST, WITNESS_PORT)).build())
                         .stateDirectory(directory.resolve("primos"))

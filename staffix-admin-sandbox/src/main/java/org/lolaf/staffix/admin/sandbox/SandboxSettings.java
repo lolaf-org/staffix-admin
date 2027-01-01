@@ -19,7 +19,7 @@ package org.lolaf.staffix.admin.sandbox;
  * Where the sandbox engines send their telemetry, store their messages, post their alerts and announce themselves;
  * each is a system property of the same name, with the defaults matching the docker stack and a console started
  * locally with the development users. A blank property takes the default, as {@code exec:exec} forwards each one
- * whether set or not.
+ * whether set or not, and is then set to it, for the placeholders of the components' files to resolve.
  */
 record SandboxSettings(String consoleUrl, String consoleUsername, String consolePassword, int adminApiPort, String otlpUrl,
                        String jdbcUrl, String jdbcUsername, String jdbcPassword, String alertmanagerUrl) {
@@ -39,6 +39,17 @@ record SandboxSettings(String consoleUrl, String consoleUsername, String console
 
     private static String property(String name, String defaultValue) {
         String value = System.getProperty(name);
-        return value == null || value.isBlank() ? defaultValue : value;
+        if (value == null || value.isBlank()) {
+            System.setProperty(name, defaultValue);
+            return defaultValue;
+        }
+        return value;
+    }
+
+    /**
+     * Replaces the addresses components connect to by the system properties they come from.
+     */
+    String withPlaceholders(String document) {
+        return document.replace(otlpUrl, "${sysprop:otlpUrl}").replace(alertmanagerUrl, "${sysprop:alertmanagerUrl}");
     }
 }

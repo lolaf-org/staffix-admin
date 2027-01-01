@@ -98,6 +98,11 @@
         </dependency>
         <dependency>
             <groupId>org.lolaf.staffix</groupId>
+            <artifactId>staffix-components-store-file-impl</artifactId>
+            <version>${staffix.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.lolaf.staffix</groupId>
             <artifactId>staffix-sessions-settings-store-memory-impl</artifactId>
             <version>${staffix.version}</version>
         </dependency>
@@ -170,6 +175,18 @@
                         <version>${staffix.version}</version>
                     </dependency>
                 </dependencies>
+            </plugin>
+            <plugin>
+                <groupId>org.lolaf.staffix</groupId>
+                <artifactId>staffix-component-metadata-maven-plugin</artifactId>
+                <version>${staffix.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>generate-component-metadata</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.lolaf.staffix</groupId>

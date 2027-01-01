@@ -26,6 +26,7 @@ import org.lolaf.staffix.admin.sandbox.fix44.msg.MessageTypes;
 import org.lolaf.staffix.alerting.alertmanager.AlertmanagerAlertsPublisherSettings;
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -41,6 +42,7 @@ import java.util.concurrent.ScheduledExecutorService;
 @Slf4j
 public final class SandboxApplication {
 
+    static final String ALERTMANAGER = "alertmanager-publisher";
     private static final int ALPHA_BANK_PORT = 7101;
     private static final int VENUE_X_PORT = 7201;
     private static final int VENUE_X_DRP_PORT = 7299;
@@ -74,6 +76,7 @@ public final class SandboxApplication {
         SandboxDatabase venueXDatabase = new SandboxDatabase(settings, "venue_x");
         SandboxEngine venueX = new SandboxEngine("venue-x", settings)
                 .messagesIn(venueXDatabase.dataSource())
+                .componentsIn(Path.of("target", "components", "venue-x"))
                 .alertsPublisher(alertmanager(settings))
                 .acceptorsSessionsIn(venueXDatabase.dataSource())
                 .acceptor("venue-x-gateway", VENUE_X_PORT,
@@ -94,6 +97,7 @@ public final class SandboxApplication {
 
     static AlertmanagerAlertsPublisherSettings alertmanager(SandboxSettings settings) {
         return AlertmanagerAlertsPublisherSettings.builder()
+                .instanceId(ALERTMANAGER)
                 .alertmanagerUrl(URI.create(settings.alertmanagerUrl()))
                 .staticLabel("env", "sandbox")
                 .build();

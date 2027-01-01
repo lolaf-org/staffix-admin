@@ -1,0 +1,8 @@
+summary: >-
+  Drops every message and keeps the sequence numbers in memory. For the sandbox only, where no engine declares it: it shows
+  that the console offers any component in an engine's jars.
+behaviour:
+  - >-
+    A resend request is answered by a gap fill, as no message can be found.
+  - >-
+    The sequence numbers restart at 1 with the engine.

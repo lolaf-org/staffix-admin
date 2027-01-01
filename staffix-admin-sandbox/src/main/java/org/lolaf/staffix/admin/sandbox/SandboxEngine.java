@@ -28,6 +28,10 @@ import org.lolaf.staffix.api.FixInitiatorBuilder;
 import org.lolaf.staffix.api.FixInitiatorTarget;
 import org.lolaf.staffix.api.alerting.FixAlertsPublisherSettings;
 import org.lolaf.staffix.api.application.FixApplication;
+import org.lolaf.staffix.api.components.ComponentDefinition;
+import org.lolaf.staffix.api.components.ComponentSettings;
+import org.lolaf.staffix.api.components.ComponentsStore;
+import org.lolaf.staffix.api.components.ComponentsStoreSettings;
 import org.lolaf.staffix.api.ha.HaSettings;
 import org.lolaf.staffix.api.monitoring.FixMonitoringConstants;
 import org.lolaf.staffix.api.monitoring.FixSessionsMonitoringManager;
@@ -40,10 +44,12 @@ import org.lolaf.staffix.api.session.FixSessionSettings.HaSessionSettings.Replic
 import org.lolaf.staffix.api.session.FixSessionSettings.SessionScheduleSettings;
 import org.lolaf.staffix.api.session.FixSessionsSettingsStore;
 import org.lolaf.staffix.api.session.FixSessionsSettingsStoreSettings;
+import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
 import org.lolaf.staffix.api.version.FixApplVerID;
 import org.lolaf.staffix.api.version.FixRegularVersion;
 import org.lolaf.staffix.application.factories.simple.SimpleApplicationFactorySettings;
 import org.lolaf.staffix.monitoring.micrometer.otlp.OtlpMicrometerMonitoringManagerSettings;
+import org.lolaf.staffix.stores.components.file.FileComponentsStoreSettings;
 import org.lolaf.staffix.stores.components.memory.MemoryComponentsStoreSettings;
 import org.lolaf.staffix.stores.loggers.otlp.OtlpMessagesLoggerSettings;
 import org.lolaf.staffix.stores.messages.jdbc.JdbcMessageStoreSettings;
@@ -54,6 +60,7 @@ import org.lolaf.staffix.stores.sessions.memory.MemorySessionsSettingsStoreSetti
 import javax.sql.DataSource;
 
 import java.net.InetSocketAddress;
+import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -68,12 +75,15 @@ import java.util.function.Predicate;
 /**
  * One sandbox engine: its acceptors and initiators, exporting metrics and FIX logs over OTLP and announcing itself
  * to the console through the HTTP admin API. Its messages and its sessions' settings are kept in memory and its
- * alerts logged, unless it is given another store or alerts publisher.
+ * alerts logged, unless it is given another store or alerts publisher, and so are its components, unless it is given a
+ * directory for them.
  */
 @Slf4j
 final class SandboxEngine {
 
     static final String METRICS = "metrics";
+    private static final String LOGGER = "otlp-logger";
+    private static final String APPLICATIONS = "sandbox-applications";
     private static final ObjectRef<DataSource> MESSAGES = ObjectRef.of("messages", DataSource.class)
             .describedAs("Sandbox database, messages schema").forComponents(JdbcMessageStoreSettings.class);
     private static final ObjectRef<DataSource> SAME_MESSAGES = ObjectRef.of("messagesOtherName", DataSource.class)
@@ -89,10 +99,11 @@ final class SandboxEngine {
     private final List<Initiator> initiators = new ArrayList<>();
     private DataSource messagesDatabase;
     private MessagesPipelineSettings messagesPipeline;
-    private FixAlertsPublisherSettings alertsPublisher = Slf4jAlertsPublisherSettings.builder().build();
+    private FixAlertsPublisherSettings alertsPublisher = Slf4jAlertsPublisherSettings.builder().instanceId("slf4j-publisher").build();
     private DataSource acceptorsSessionsDatabase;
     private Predicate<Session> sessionsInDatabase = session -> true;
     private HaSettings highAvailability;
+    private Path componentsDirectory;
     private FixEngine engine;
 
     record Session(FixSessionId fixSessionId, FixApplication application, boolean windowClosed,
@@ -192,6 +203,15 @@ final class SandboxEngine {
     }
 
     /**
+     * Keeps the components in files there instead of in memory, so that a change made from the console survives a restart.
+     * Those declared here are only written while the directory holds none.
+     */
+    SandboxEngine componentsIn(Path directory) {
+        componentsDirectory = directory;
+        return this;
+    }
+
+    /**
      * Keeps the acceptors' sessions in the database's {@code fix_sessions_settings} table instead of in memory, seeded
      * with the sessions declared here only while the engine has none there yet.
      */
@@ -209,7 +229,8 @@ final class SandboxEngine {
     }
 
     void start() {
-        SimpleApplicationFactorySettings.SimpleApplicationFactorySettingsBuilder applications = SimpleApplicationFactorySettings.builder();
+        SimpleApplicationFactorySettings.SimpleApplicationFactorySettingsBuilder applications = SimpleApplicationFactorySettings.builder()
+                .instanceId(APPLICATIONS);
         FixEngineBuilder.FixEngineBuilderBuilder<?, ?> builder = FixEngineBuilder.builder()
                 .instanceId(engineId)
                 .adminApiExporter(HttpAdminApiSettings.builder()
@@ -223,8 +244,10 @@ final class SandboxEngine {
                         .build())
                 .highAvailability(highAvailability);
         MemoryComponentsStoreSettings.MemoryComponentsStoreSettingsBuilder components = MemoryComponentsStoreSettings.builder()
+                .instanceId("memory-store")
                 .fixAlertsPublisher(alertsPublisher)
                 .fixMessagesLogger(OtlpMessagesLoggerSettings.builder()
+                        .instanceId(LOGGER)
                         .otlpEndpointUrl(settings.otlpUrl())
                         .resourceAttribute(FixMonitoringConstants.OTLP_SERVICE_NAME, "staffix-admin-sandbox")
                         .resourceAttribute(FixMonitoringConstants.OTLP_SERVICE_INSTANCE_ID, engineId)
@@ -242,12 +265,10 @@ final class SandboxEngine {
                         .rttLatencyEnabled(true)
                         .clockOffsetEnabled(true)
                         .build());
-        if (messagesDatabase == null) {
-            components.fixMessagesStore(MemoryMessageStoreSettings.builder().build());
-        } else {
+        components.fixMessagesStore(messagesStore());
+        if (messagesDatabase != null) {
             builder.registerObject(MESSAGES, messagesDatabase);
             builder.registerObject(SAME_MESSAGES, messagesDatabase);
-            components.fixMessagesStore(JdbcMessageStoreSettings.builder().dataSource(MESSAGES).build());
         }
         if (acceptorsSessionsDatabase != null) {
             builder.registerObject(SESSIONS, acceptorsSessionsDatabase);
@@ -256,7 +277,7 @@ final class SandboxEngine {
             components.messagesPipeline(messagesPipeline);
         }
         SandboxObjects.register(builder);
-        builder.componentsStore(components.build());
+        builder.componentsStore(componentsDirectory == null ? components.build() : inFiles(components.build()));
         Map<String, List<String>> acceptorsStores = new LinkedHashMap<>();
         acceptors.forEach((instanceId, acceptor) -> {
             List<FixSessionSettings> inDatabase = new ArrayList<>();
@@ -308,6 +329,33 @@ final class SandboxEngine {
         log.info("Engine {} started", engineId);
     }
 
+    private FixMessagesStoreSettings messagesStore() {
+        return messagesDatabase == null
+                ? MemoryMessageStoreSettings.builder().instanceId("memory-messages-store").build()
+                : JdbcMessageStoreSettings.builder().instanceId("postgres-messages-store").dataSource(MESSAGES).build();
+    }
+
+    private ComponentsStoreSettings inFiles(MemoryComponentsStoreSettings declared) {
+        FileComponentsStoreSettings files = FileComponentsStoreSettings.builder().instanceId("file-store").directory(componentsDirectory.toFile()).build();
+        ObjectRegistry noObjects = ObjectRegistry.ofRefs(Map.of());
+        ComponentsStore store = files.instance(noObjects);
+        if (store.load().isEmpty()) {
+            declared.instance(noObjects).load().forEach(component -> saveWithPlaceholders(component, store));
+            log.info("Wrote the components of engine {} to {}", engineId, componentsDirectory);
+        }
+        return files;
+    }
+
+    /**
+     * Saved twice: the store writes the document, whose addresses then become placeholders, or a later run would ignore
+     * the system properties that change them.
+     */
+    private <S extends ComponentSettings<?>> void saveWithPlaceholders(ComponentDefinition<S> component, ComponentsStore store) {
+        ComponentDefinition<S> saved = store.save(component);
+        String document = settings.withPlaceholders(saved.getDocument().orElseThrow());
+        store.save(ComponentDefinition.of(saved.getSettings(), document, Map.of()));
+    }
+
     /**
      * Seeds through the store itself, so the rows are exactly what it writes, and the engine then reads them back at
      * start as it would in production.
@@ -341,10 +389,14 @@ final class SandboxEngine {
         return fixTarget.build();
     }
 
-    private static FixSessionSettings settings(Session session, FixSessionType type) {
+    private FixSessionSettings settings(Session session, FixSessionType type) {
         FixSessionSettings.FixSessionSettingsBuilder<?, ?> settings = FixSessionSettings.builder()
                 .fixSessionId(session.fixSessionId())
                 .fixSessionType(type)
+                .fixMessageStoreInstanceId(messagesStore().getInstanceId())
+                .fixMessageLoggerInstanceId(LOGGER)
+                .fixAlertsPublisherInstanceId(alertsPublisher.getInstanceId())
+                .fixApplicationFactoryInstanceId(APPLICATIONS)
                 .fixApplicationInstanceId(session.fixSessionId().getQualifiedName())
                 .fixSessionPluginsInstanceId(FixSessionsMonitoringManager.class, METRICS)
                 .rttMeasurementSettings(FixSessionSettings.RttMeasurementSettings.builder()
@@ -357,6 +409,9 @@ final class SandboxEngine {
                 // unset rather than false, which would refuse a reset asked from the console on the other side
                 .resetSeqNumOnLogon(session.resetSeqNumOnLogon() ? Boolean.TRUE : null);
         session.application().getRequiredFixSessionSettings().forEach(setting -> settings.fixApplicationSessionSetting(setting, APPLICATION_SETTING_VALUE));
+        if (messagesPipeline != null) {
+            settings.fixMessagesPipelineInstanceId(messagesPipeline.getInstanceId());
+        }
         if (session.windowClosed()) {
             settings.sessionScheduleSettings(openOnlyTheFirstMinuteOfToday());
         }

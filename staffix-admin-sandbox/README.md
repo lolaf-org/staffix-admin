@@ -130,6 +130,16 @@ Every engine registers several log filters, store filters and log obfuscators, a
 source under two names (`SandboxObjects`, `SandboxEngine`), for the console to offer in its Components tab. Not all are
 described, and some are for one component only.
 
+`alpha-bank` keeps its components in memory (`memory-store`): one changed from the console is back as it was once the
+engine restarts, and the console says so. `venue-x` and the `venue-y` nodes keep theirs in YAML files (`file-store`),
+one per component, in `target/components/venue-x` and `target/ha/venue-y-<n>/components`, so a change is still there
+after a restart. The first start writes the files; delete the directory to go back to the components the sandbox
+declares. `ha.sh start` alone does it for the nodes, and `mvn clean` for all. The files name `otlpUrl` and
+`alertmanagerUrl` as placeholders, so these system properties still apply.
+
+Every engine also has a message store in its classpath that none of them uses, `NoOpMessagesStore`, which drops the
+messages. The console offers it all the same: add it from the Components tab, then have a session name it.
+
 `alpha-bank`'s `venue-x.drop-copy` session has a secret application setting, `logon.password`, which nothing reads: the
 console masks it, and does not copy it to a session started from that one.
 
