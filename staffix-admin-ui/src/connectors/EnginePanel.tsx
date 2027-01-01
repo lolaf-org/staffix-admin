@@ -63,7 +63,7 @@ export function EnginePanel({ engineId, emitters, config, kinds, disabled, onCha
               onChange={(value) => setDefault(role, value)}
               options={assignmentOptions(config, kinds, role, globalDefault(role))}
               disabled={disabled}
-              style={{ display: 'block', width: 320, maxWidth: '100%' }}
+              style={{ display: 'flex', width: 320, maxWidth: '100%' }}
             />
           </label>
         ))}

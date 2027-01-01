@@ -1,5 +1,7 @@
 # Components
 
+![Components page: an engine's components by kind, each with its type and how many sessions use it](images/components.png)
+
 The Components tab shows what an engine runs with: pick an engine to see its components by kind, each with its
 instance id, its type and its settings. A component wrapping another, such as an asynchronous monitoring plugin, shows
 both.
@@ -27,6 +29,8 @@ How the settings read:
 
 Writers change the message stores, messages loggers, messages pipelines, alerts publishers and session plugins of a
 running engine. The other kinds are set when it is built.
+
+![Adding a message store: its type, its components store and its settings](images/component-add.png)
 
 - **Add** picks a type among those in the engine's jars, then its settings in a form built from the engine's own schema,
   and the components store to keep it in. Sessions can then name it in their [settings](sessions.md#settings-tab).

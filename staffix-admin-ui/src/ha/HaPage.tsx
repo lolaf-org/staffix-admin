@@ -101,7 +101,14 @@ function NodeCard({ pair, node, leads }: { pair: HaPair; node: HaNode; leads: bo
   const absentFollowers = (status?.peers ?? []).filter((nodeId) =>
     !followers.some((follower) => follower.nodeId === nodeId) && !status!.droppedFollowers.some((dropped) => dropped.nodeId === nodeId))
   return (
-    <Card size="small" type="inner" title={<NodeTag node={node} leads={leads} />} extra={status && <NodeActions pair={pair} node={node} leads={leads} />}>
+    <Card size="small" type="inner"
+          title={
+            // in the title rather than in extra, which would cover the name of a narrow card instead of wrapping
+            <Flex wrap justify="space-between" align="center" gap={6} style={{ paddingBlock: 6 }}>
+              <NodeTag node={node} leads={leads} />
+              {status && <NodeActions pair={pair} node={node} leads={leads} />}
+            </Flex>
+          }>
       {!status && <Typography.Text type="secondary">This engine does not answer</Typography.Text>}
       {status && (
         <Flex vertical gap={8}>

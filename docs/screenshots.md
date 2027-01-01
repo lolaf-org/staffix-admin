@@ -1,6 +1,6 @@
 # Screenshots
 
-The console's main views, taken from the [demo](../README.md#demo).
+The console's main views, taken from the [sandbox](../staffix-admin-sandbox/README.md).
 
 ## Sessions
 
@@ -41,12 +41,27 @@ Every active alert of every engine, worst first, with its probe, message and run
 
 ![Alerts page: active alerts with level, engine, session, probe and message](images/alerts.png)
 
+## Components
+
+What an engine runs with, by kind, and how many sessions use each component. See [Components](components.md).
+
+![Components page: an engine's components by kind, each with its type and how many sessions use it](images/components.png)
+
+A component's guide, the sessions using it and its settings, changed while the engine runs.
+
+![A message store's guide, the sessions using it, its Test button and its settings](images/component-settings.png)
+
+Adding a component: a type from the engine's jars, and a form built from its schema. See
+[Adding, changing and removing components](components.md#adding-changing-and-removing-components).
+
+![Adding a message store: its type, its components store and its settings](images/component-add.png)
+
 ## Metrics
 
 Message rates and latencies of an engine, a group or a session, read from the metrics backend. See
 [Metrics](metrics.md).
 
-![Metrics page: incoming and outgoing message rates by message type over the last hour](images/metrics.png)
+![Metrics page: incoming and outgoing message rates by message type over the last 15 minutes](images/metrics.png)
 
 ## Logs
 

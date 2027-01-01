@@ -68,7 +68,7 @@ export function AlertsPage() {
         }}
         columns={[
           { title: 'Level', dataIndex: 'level', width: 100, render: (level: ActiveAlert['level']) => <AlertLevelTag level={level} /> },
-          { title: 'Engine', dataIndex: 'engineId' },
+          { title: 'Engine', dataIndex: 'engineId', onCell: () => ({ style: { whiteSpace: 'nowrap' } }) },
           {
             title: 'Session or component',
             render: (_, alert) => alert.component != null ? (
@@ -85,6 +85,7 @@ export function AlertsPage() {
           },
           {
             title: 'Probe',
+            onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
             render: (_, alert) => (
               <>
                 <Typography.Text code>{alert.probe}</Typography.Text>
@@ -92,7 +93,7 @@ export function AlertsPage() {
               </>
             ),
           },
-          { title: 'Message', dataIndex: 'message' },
+          { title: 'Message', dataIndex: 'message', onCell: () => ({ style: { overflowWrap: 'anywhere' } }) },
           {
             title: 'Since',
             dataIndex: 'since',

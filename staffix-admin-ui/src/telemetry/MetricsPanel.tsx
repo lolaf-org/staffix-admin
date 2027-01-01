@@ -256,7 +256,7 @@ function Charts({ facets, format, height, marker }: ChartsProps) {
     : undefined
   return (
     <Flex vertical gap={8}>
-      <SeriesLegend series={facets[0]!.series} />
+      <SeriesLegend series={seriesOfAny(facets)} />
       <Flex wrap gap={16}>
         {facets.map((facet) => (
           <MetricChart key={facet.title} title={facet.title} series={facet.series} format={format} yTicks={yTicks} height={height} marker={marker} />
@@ -264,6 +264,13 @@ function Charts({ facets, format, height, marker }: ChartsProps) {
       </Flex>
     </Flex>
   )
+}
+
+/**
+ * Each series once: a type only sent is in the outgoing facet alone.
+ */
+function seriesOfAny(facets: Facet[]): ChartSeries[] {
+  return [...new Map(facets.flatMap((facet) => facet.series).map((series) => [series.key, series])).values()]
 }
 
 function orderedMeters(meters: Meter[]): Meter[] {

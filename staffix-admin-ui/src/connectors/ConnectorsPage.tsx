@@ -140,7 +140,7 @@ export function ConnectorsPage() {
                 onChange={(value) => setGlobalDefault(role, value)}
                 options={assignmentOptions(config, kinds.data, role)}
                 disabled={!canWrite}
-                style={{ display: 'block', width: 320, maxWidth: '100%' }}
+                style={{ display: 'flex', width: 320, maxWidth: '100%' }}
               />
             </label>
           ))}
