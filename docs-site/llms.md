@@ -22,6 +22,7 @@ exports them through OpenTelemetry. The browser only talks to the console, never
 - [Sessions](sessions.md): What do the colours mean, and how do I log a session on, reset its numbers, edit its settings, send messages or see its availability?
 - [Alerts](alerts.md): Where do alerts show, what do their levels and states mean, and when can I clear one?
 - [High availability](high-availability.md): How do I see a pair of nodes, tell whether a session is protected, and switch over or take a node into maintenance?
+- [Components](components.md): How do I see what an engine runs with, and add, change or remove its stores, loggers, pipelines, alerts publishers and session plugins while it runs?
 - [Metrics](metrics.md): Which meters can I chart, and what sets the finest rate a chart can show?
 - [Logs and trace](logs-and-trace.md): How do I search FIX logs, decode a message, follow an order across engines, and what does a search cost the backend?
 - [Configuration](configuration.md): Which settings does the console take, and what are their defaults?
