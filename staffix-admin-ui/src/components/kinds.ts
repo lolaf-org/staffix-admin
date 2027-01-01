@@ -75,6 +75,10 @@ export interface DescribedComponent {
   settings: JsonObject
   componentsStore?: string
   /**
+   * For a components store: whether it keeps changes when the engine restarts.
+   */
+  persistent?: boolean
+  /**
    * What sessions name a session plugin by, with its instance id.
    */
   pluginTypes?: string[]
@@ -82,10 +86,11 @@ export interface DescribedComponent {
   usedByHighAvailability: boolean
 }
 
-export function describe({ componentsStore, pluginTypes, usedBy, usedByHighAvailability, ...settings }: JsonObject): DescribedComponent {
+export function describe({ componentsStore, persistent, pluginTypes, usedBy, usedByHighAvailability, ...settings }: JsonObject): DescribedComponent {
   return {
     settings,
     componentsStore: componentsStore as string | undefined,
+    persistent: persistent as boolean | undefined,
     pluginTypes: pluginTypes as string[] | undefined,
     usedBy: usedBy as SessionName[] | undefined,
     usedByHighAvailability: usedByHighAvailability === true,

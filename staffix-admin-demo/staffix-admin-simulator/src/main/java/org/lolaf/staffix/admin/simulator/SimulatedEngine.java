@@ -47,6 +47,7 @@ import org.lolaf.staffix.api.session.FixSessionProbeScope;
 import org.lolaf.staffix.api.session.FixSessionSettings;
 import org.lolaf.staffix.api.session.plugins.FixSessionsPluginSettings;
 import org.lolaf.staffix.api.stores.FixMessagesStoreSettings;
+import org.lolaf.staffix.stores.components.memory.MemoryComponentsStoreSettings;
 import org.lolaf.staffix.stores.messages.file.FileMessageStoreSettings;
 
 import java.net.InetSocketAddress;
@@ -395,6 +396,7 @@ final class SimulatedEngine implements AdminApi {
     public synchronized List<ComponentSettings<?>> getComponentsSettings() {
         List<ComponentSettings<?>> settings = getChangeableComponents().stream().map(StoredComponentDefinition::getSettings)
                 .collect(Collectors.toCollection(ArrayList::new));
+        settings.add(MemoryComponentsStoreSettings.builder().instanceId(SimulatedComponents.STORE).build());
         if (adminApi != null) {
             settings.add(adminApi);
         }

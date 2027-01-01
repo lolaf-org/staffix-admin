@@ -6,13 +6,20 @@ The Components tab shows what an engine runs with: pick an engine to see its com
 instance id, its type and its settings. A component wrapping another, such as an asynchronous monitoring plugin, shows
 both.
 
+The page has two sections:
+
+- **Editable while the engine runs**: the message stores, messages loggers, messages pipelines, alerts publishers and
+  session plugins, which [writers change here](#adding-changing-and-removing-components).
+- **Set when the engine is built**: the other kinds, tagged `read-only`. Change them in the application, then restart it.
+
 A message store, messages logger, messages pipeline, alerts publisher or session plugin also shows:
 
 - What uses it: the sessions whose settings choose it, by name or by default, each a link to the session, and high
   availability.
 - What it is, with staffix's guide to it: advice for production, how it behaves, what to do when something is wrong, and
   the JVM options it needs. A component of your own has a guide once it describes itself with staffix's Maven plugin.
-- The components store holding it, and whether that store keeps a change when the engine restarts.
+- The components store holding it, and whether that store keeps a change when the engine restarts. The stores themselves
+  are listed last, each with where it saves changes: its directory, or its data source and table prefix.
 
 How the settings read:
 
@@ -47,7 +54,7 @@ running engine. The other kinds are set when it is built.
 - Having a message store keep its messages in another place, such as another directory, loses the stored messages and sequence numbers
   of its sessions. The engine refuses it until that loss is accepted, where it asks about the restart.
 - **Remove** is for a component no session names. An engine keeps at least one message store.
-- What high availability uses can be neither changed nor removed.
+- What high availability uses can be neither changed nor removed, and is tagged `read-only` too.
 - On a [high availability](high-availability.md) pair, each node has its own components: make the change on every node.
 - A setting naming an object of the engine's application, such as a data source, offers those the application
   registers, with [the description it gives them](https://staffix.lolaf.org/getting-started/#objects-of-your-application). One

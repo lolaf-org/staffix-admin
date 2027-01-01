@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Alert, Card, Collapse, Empty, Flex, Select, Skeleton, Space, Typography } from 'antd'
-import { PlusOutlined } from '@ant-design/icons'
+import { Alert, Card, Collapse, Empty, Flex, Select, Skeleton, Space, Tag, Tooltip, Typography } from 'antd'
+import { LockOutlined, PlusOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useEngineComponents, useEngines, useInitialEngine } from '../api/queries'
+import { useCanWrite, useEngineComponents, useEngines, useInitialEngine } from '../api/queries'
 import { WriteButton } from '../sessions/WriteButton'
 import type { JsonObject } from '../settings/json'
 import type { Store } from '../settings/StoreSelect'
@@ -59,49 +59,50 @@ export function ComponentsPage() {
 
 function EngineComponents({ engineId }: { engineId: string }) {
   const components = useEngineComponents(engineId)
+  const canWrite = useCanWrite()
 
   if (!components.data) return components.isError ? <Alert type="error" title={components.error.message} /> : <Skeleton active />
 
   const byKind = components.data as Record<string, JsonObject[]>
   const stores = (byKind.componentsStores ?? []) as unknown as Store[]
+  const kinds = kindsOf(byKind)
+  const cards = (shown: ComponentKind[]) => shown.map((kind) => <KindCard key={kind.key} engineId={engineId} kind={kind} stores={stores} />)
   return (
     <>
       {components.isError && <Alert type="error" title={components.error.message} />}
-      {kindsOf(byKind).map((kind) => (kind.key === 'componentsStores'
-        ? <StoresCard key={kind.key} kind={kind} stores={stores} />
-        : <KindCard key={kind.key} engineId={engineId} kind={kind} stores={stores} />))}
+      <SectionTitle title="Editable while the engine runs"
+                    description={canWrite ? 'Add, change or remove these here, without restarting the engine.' : 'Changing these requires the writer role.'} />
+      {cards(kinds.filter((kind) => kind.changeable))}
+      <SectionTitle title="Set when the engine is built" description="Read-only here: change these in the application, then restart it." />
+      {cards(kinds.filter((kind) => !kind.changeable))}
     </>
   )
 }
 
-/**
- * What holds the components that can change while the engine runs.
- */
-function StoresCard({ kind, stores }: { kind: ComponentKind; stores: Store[] }) {
+function SectionTitle({ title, description }: { title: string; description: string }) {
   return (
-    <Card size="small" title={kind.label}>
-      <Flex vertical gap={4}>
-        {stores.length === 0 && <Typography.Text type="secondary">{kind.none}</Typography.Text>}
-        {stores.map((store) => (
-          <Space key={store.instanceId} wrap>
-            <Typography.Text strong>{store.instanceId}</Typography.Text>
-            <Typography.Text type="secondary">{afterRestart(store)}</Typography.Text>
-          </Space>
-        ))}
-      </Flex>
-    </Card>
+    <Flex wrap gap={8} align="baseline">
+      <Typography.Title level={5} style={{ margin: 0 }}>{title}</Typography.Title>
+      <Typography.Text type="secondary">{description}</Typography.Text>
+    </Flex>
   )
 }
 
-function afterRestart(store: Store): string {
-  return store.persistent ? 'keeps changes when the engine restarts' : 'keeps changes in memory: the engine forgets them when it restarts'
+function ReadOnlyTag({ reason }: { reason: string }) {
+  return <Tooltip title={reason}><Tag icon={<LockOutlined />} style={{ marginInlineEnd: 0 }}>read-only</Tag></Tooltip>
+}
+
+function afterRestart(persistent: boolean): string {
+  return persistent ? 'keeps changes when the engine restarts' : 'keeps changes in memory: the engine forgets them when it restarts'
 }
 
 function KindCard({ engineId, kind, stores }: { engineId: string; kind: ComponentKind; stores: Store[] }) {
   const [adding, setAdding] = useState(false)
   return (
     <Card size="small" title={kind.label}
-          extra={kind.changeable && stores.length > 0 && <WriteButton size="small" icon={<PlusOutlined />} onConfirm={() => setAdding(true)}>Add</WriteButton>}>
+          extra={kind.changeable
+            ? stores.length > 0 && <WriteButton size="small" icon={<PlusOutlined />} onConfirm={() => setAdding(true)}>Add</WriteButton>
+            : <ReadOnlyTag reason="Set when the engine is built" />}>
       {adding && <AddComponentModal engineId={engineId} kind={kind.changeable!} title={kind.label} stores={stores} onClose={() => setAdding(false)} />}
       {kind.components.length === 0 ? (
         <Typography.Text type="secondary">{kind.none}</Typography.Text>
@@ -115,6 +116,8 @@ function KindCard({ engineId, kind, stores }: { engineId: string; kind: Componen
                 <Typography.Text strong>{String(component.settings.instanceId ?? 'default')}</Typography.Text>
                 <Typography.Text type="secondary">{typeChain(component.settings).join(' → ')}</Typography.Text>
                 <UsersTags {...component} />
+                {component.usedByHighAvailability && <ReadOnlyTag reason="High availability uses it, so it can be neither changed nor removed" />}
+                {component.persistent !== undefined && <Typography.Text type="secondary">{afterRestart(component.persistent)}</Typography.Text>}
               </Space>
             ),
             children: <Component engineId={engineId} kind={kind.changeable} component={component} store={stores.find((store) => store.instanceId === component.componentsStore)} />,
@@ -145,7 +148,7 @@ function Component({ engineId, kind, component, store }: ComponentProps) {
     <Flex vertical gap={12}>
       <ComponentGuides engineId={engineId} settings={component.settings} />
       <Users engineId={engineId} {...component} />
-      {store && <Typography.Text type="secondary">Held by components store {store.instanceId}, which {afterRestart(store)}</Typography.Text>}
+      {store && <Typography.Text type="secondary">Held by components store {store.instanceId}, which {afterRestart(store.persistent)}</Typography.Text>}
       {component.pluginTypes && <Typography.Text type="secondary">Plugin type: {component.pluginTypes.map(simpleName).join(', ')}</Typography.Text>}
       <ComponentSettings engineId={engineId} component={component} kind={store && kind} />
     </Flex>

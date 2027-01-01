@@ -135,7 +135,7 @@ class SimulatedEngineTest {
     void servesRealStaffixComponentSettings() {
         assertThat(paris.getComponentsSettings()).extracting(settings -> settings.getClass().getSimpleName())
                 .containsExactly("OtlpMessagesLoggerSettings", "OtlpMessagesLoggerSettings",
-                        "OtlpMicrometerMonitoringManagerSettings", "AsyncFixSessionsPluginSettings", "FileMessageStoreSettings");
+                        "OtlpMicrometerMonitoringManagerSettings", "AsyncFixSessionsPluginSettings", "FileMessageStoreSettings", "MemoryComponentsStoreSettings");
         assertThat(paris.getComponentsSettings()).filteredOn(FixSessionsPluginSettings.class::isInstance)
                 .extracting(settings -> List.copyOf(((FixSessionsPluginSettings<?>) settings).getPluginTypes()).getLast().getSimpleName())
                 .containsOnly("FixSessionsMonitoringManager");

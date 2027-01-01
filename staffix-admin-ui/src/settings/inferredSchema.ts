@@ -40,6 +40,14 @@ export function withUndescribed(schema: JsonSchema, settings: JsonObject): JsonS
   return { ...schema, properties: { ...schema.properties, ...left.properties }, required: [...(schema.required ?? []), ...left.required!] }
 }
 
+/**
+ * A schema without the settings the engine does not send, such as the components a memory components store was built
+ * with: shown empty, they would read as not set.
+ */
+export function withoutUnsent(schema: JsonSchema, settings: JsonObject): JsonSchema {
+  return { ...schema, properties: Object.fromEntries(Object.entries(schema.properties ?? {}).filter(([name]) => name in settings)) }
+}
+
 function infer(value: JsonValue): JsonSchema {
   if (value === null) return {}
   if (isCode(value)) return { 'x-staffix-objects': [] }

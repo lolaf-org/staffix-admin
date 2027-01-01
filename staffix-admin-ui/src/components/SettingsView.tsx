@@ -15,7 +15,7 @@
  */
 import { Flex, Skeleton } from 'antd'
 import { useComponentSchemas } from '../api/queries'
-import { withUndescribed } from '../settings/inferredSchema'
+import { withoutUnsent, withUndescribed } from '../settings/inferredSchema'
 import type { JsonObject } from '../settings/json'
 import { SchemaForm } from '../settings/SchemaForm'
 import { SchemaError } from './SchemaError'
@@ -30,7 +30,7 @@ export function SettingsView({ engineId, settings }: { engineId: string; setting
   return (
     <Flex vertical gap={12}>
       {error && <SchemaError error={error} />}
-      <SchemaForm disabled schema={withUndescribed(schema ?? {}, settings)} value={settings} onChange={() => {}} schemaOf={schemaOf} />
+      <SchemaForm disabled schema={withUndescribed(withoutUnsent(schema ?? {}, settings), settings)} value={settings} onChange={() => {}} schemaOf={schemaOf} />
     </Flex>
   )
 }
