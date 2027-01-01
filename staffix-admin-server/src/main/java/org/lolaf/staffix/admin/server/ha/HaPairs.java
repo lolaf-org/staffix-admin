@@ -68,6 +68,20 @@ public class HaPairs {
         return Stream.concat(named.values().stream().map(HaPair.HaPairBuilder::build), unnamed.stream()).toList();
     }
 
+    /**
+     * The engine now leading the pair of {@code engineId}, unless it is {@code engineId} itself.
+     */
+    public Optional<String> otherLeader(String engineId) {
+        return list().stream()
+                .map(HaPair::getNodes)
+                .filter(nodes -> nodes.stream().anyMatch(node -> node.getEngineId().equals(engineId)))
+                .flatMap(List::stream)
+                .filter(node -> node.getStatus() != null && HaRole.LEADER.equals(node.getStatus().getRole()))
+                .map(HaPair.Node::getEngineId)
+                .filter(leader -> !leader.equals(engineId))
+                .findFirst();
+    }
+
     private Optional<HaPair.Node> node(Engine engine) {
         String engineId = engine.getEngineId();
         if (!engine.isReachable()) {

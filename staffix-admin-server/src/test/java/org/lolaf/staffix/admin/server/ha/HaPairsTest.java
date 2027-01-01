@@ -54,7 +54,11 @@ class HaPairsTest {
     }
 
     private static HaStatus status(String pairName) {
-        return HaStatus.builder().nodeId("1").pairName(pairName).role(HaRole.LEADER).followerConnections(List.of()).droppedFollowers(List.of()).build();
+        return status(pairName, HaRole.LEADER);
+    }
+
+    private static HaStatus status(String pairName, HaRole role) {
+        return HaStatus.builder().nodeId("1").pairName(pairName).role(role).followerConnections(List.of()).droppedFollowers(List.of()).build();
     }
 
     private static List<String> engineIds(HaPair pair) {
@@ -132,5 +136,17 @@ class HaPairsTest {
         engines.add(Engine.builder().engineId("down").reachable(false).lastAnnouncedAt(Instant.EPOCH).build());
 
         assertThat(pairs.list()).isEmpty();
+    }
+
+    @Test
+    void aFollowersOtherLeaderIsItsOwnPairs() {
+        engine("engine-1", "gateway");
+        engine("engine-2", "gateway");
+        engine("engine-3", "market-data");
+        when(gateway.getHa("engine-2")).thenReturn(Optional.of(status("gateway", HaRole.FOLLOWER)));
+
+        assertThat(pairs.otherLeader("engine-2")).contains("engine-1");
+        assertThat(pairs.otherLeader("engine-1")).isEmpty();
+        assertThat(pairs.otherLeader("unknown")).isEmpty();
     }
 }
